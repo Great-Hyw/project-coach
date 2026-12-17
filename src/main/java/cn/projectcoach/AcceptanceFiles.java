@@ -32,8 +32,10 @@ public final class AcceptanceFiles {
 
     private static String runner(String stack,String filename,String id) {
         return "STACK=" + quote(stack) + "\nSOURCE=" + quote(filename) + "\nID=" + quote(id) + "\n" + """
-import os, pathlib, shutil, subprocess, sys, tempfile
+import os, pathlib, re, shutil, subprocess, sys, tempfile
 root = pathlib.Path(__file__).resolve().parent
+package_match = re.search(r'(?m)^\\s*package\\s+([\\w.]+)\\s*;', (root/SOURCE).read_text(encoding='utf-8')) if SOURCE.endswith('.java') else None
+java_package = package_match.group(1) if package_match else ''
 
 def java_tool(name):
     home = os.environ.get('JAVA_HOME')
@@ -49,6 +51,10 @@ def copy(name, target):
         raise FileNotFoundError('Required current implementation/test is missing: ' + name)
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source, target)
+    if STACK == 'Spring' and name.endswith('.java') and java_package:
+        text = target.read_text(encoding='utf-8')
+        text = re.sub(r'(?m)^\\s*package\\s+[\\w.]+\\s*;', 'package '+java_package+';', text)
+        target.write_text(text, encoding='utf-8')
 
 class CleanTemp:
     # Windows keeps npm/vitest files open briefly; a locked temp dir must not turn a passing run into failure.
@@ -65,8 +71,8 @@ try:
         copy(SOURCE, work / SOURCE)
         if STACK == 'Java':
             copy('Acceptance.java', work / 'Acceptance.java')
-            run([java_tool('javac'),'-encoding','UTF-8',SOURCE,'Acceptance.java'], work)
-            run([java_tool('java'),'-ea','Acceptance'], work)
+            run([java_tool('javac'),'-encoding','UTF-8','-d','.',SOURCE,'Acceptance.java'], work)
+            run([java_tool('java'),'-ea',(java_package+'.' if java_package else '')+'Acceptance'], work)
         elif STACK == 'Python':
             for name in ['acceptance_test.py'] + (['parser.py','service.py','cli.py'] if ID == 'python-modules' else []):
                 copy(name,work/name)

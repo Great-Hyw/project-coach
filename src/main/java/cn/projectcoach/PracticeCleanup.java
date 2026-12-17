@@ -45,31 +45,31 @@ public final class PracticeCleanup {
     }
 
     public static List<Candidate> scan(Path path) throws IOException {
-        Path path2 = PracticeCleanup.safeRoot(path);
-        if (path2 == null) {
-            return List.of();
-        }
         ArrayList<Candidate> arrayList = new ArrayList<Candidate>();
-        try (Stream<Path> stream = Files.list(path2);){
-            for (Path path3 : stream.sorted().toList()) {
-                Candidate candidate = PracticeCleanup.inspect(path2, path3);
-                if (candidate == null) continue;
-                arrayList.add(candidate);
+        for (Path path2 : PracticeCleanup.safeRoots(path)) {
+            try (Stream<Path> stream = Files.list(path2);){
+                for (Path path3 : stream.sorted().toList()) {
+                    Candidate candidate = PracticeCleanup.inspect(path2, path3);
+                    if (candidate == null) continue;
+                    arrayList.add(candidate);
+                }
             }
         }
         return List.copyOf(arrayList);
     }
 
     public static String diagnostics(Path path) throws IOException {
-        Path path2 = PracticeCleanup.safeRoot(path);
-        if (path2 == null) {
-            return "\u5f53\u524d\u9879\u76ee\u4e0b\u5c1a\u65e0 project-coach-practice \u76ee\u5f55\uff1b\u8bf7\u786e\u8ba4\u6253\u5f00\u7684\u662f\u751f\u6210\u7ec3\u4e60\u7684\u9879\u76ee\u3002";
+        List<Path> roots = PracticeCleanup.safeRoots(path);
+        if (roots.isEmpty()) {
+            return "\u5f53\u524d\u9879\u76ee\u4e0b\u5c1a\u65e0 project_coach_practice \u6216 project-coach-practice \u76ee\u5f55\uff1b\u8bf7\u786e\u8ba4\u6253\u5f00\u7684\u662f\u751f\u6210\u7ec3\u4e60\u7684\u9879\u76ee\u3002";
         }
         ArrayList<String> arrayList = new ArrayList<String>();
-        try (Stream<Path> stream = Files.list(path2);){
-            for (Path path3 : stream.sorted().limit(30L).toList()) {
-                if (PracticeCleanup.inspect(path2, path3) != null) continue;
-                arrayList.add(String.valueOf(path3.getFileName()) + "\uff1a" + PracticeCleanup.skipReason(path2, path3));
+        for (Path path2 : roots) {
+            try (Stream<Path> stream = Files.list(path2);){
+                for (Path path3 : stream.sorted().limit(30L).toList()) {
+                    if (PracticeCleanup.inspect(path2, path3) != null) continue;
+                    arrayList.add(path2.getFileName() + "/" + path3.getFileName() + "\uff1a" + PracticeCleanup.skipReason(path2, path3));
+                }
             }
         }
         return arrayList.isEmpty() ? "\u7ec3\u4e60\u76ee\u5f55\u4e3a\u7a7a\u3002" : String.join((CharSequence)"\n", arrayList) + "\n\u4e3a\u9632\u8bef\u5220\uff0c\u672a\u6269\u5927\u5230\u4efb\u610f\u6587\u4ef6\uff1b\u53ef\u63d0\u4f9b\u4e0a\u8ff0\u76ee\u5f55\u548c\u6587\u4ef6\u5217\u8868\u7ee7\u7eed\u5b9a\u4f4d\u3002";
@@ -82,8 +82,8 @@ public final class PracticeCleanup {
         if (!Files.isDirectory(path3, LinkOption.NOFOLLOW_LINKS)) {
             return "\u4e0d\u662f\u7ec3\u4e60\u76ee\u5f55\u3002";
         }
-        if (!path3.getFileName().toString().matches("exercise-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")) {
-            return "\u76ee\u5f55\u540d\u4e0d\u662f exercise-UUID\u3002";
+        if (!PracticeCleanup.isExerciseName(path, path3)) {
+            return "\u76ee\u5f55\u540d\u4e0d\u7b26\u5408\u8be5\u6839\u76ee\u5f55\u7684\u7ec3\u4e60\u547d\u540d\u89c4\u5219\u3002";
         }
         ArrayList arrayList = new ArrayList();
         try (Stream<Path> stream = Files.walk(path3, 3, new FileVisitOption[0]);){
@@ -112,23 +112,32 @@ public final class PracticeCleanup {
         return "\u6e90\u7801\u6570\u91cf\u6216\u65e7\u7248\u683c\u5f0f\u4e0d\u5339\u914d\uff1b\u4fdd\u7559\u6587\u4ef6\u4ee5\u9632\u8bef\u5220\u3002";
     }
 
-    private static Path safeRoot(Path path) throws IOException {
+    private static List<Path> safeRoots(Path path) throws IOException {
         Path path2 = path.toRealPath(new LinkOption[0]);
-        Path path3 = path2.resolve("project-coach-practice");
-        if (!Files.exists(path3, LinkOption.NOFOLLOW_LINKS)) {
-            return null;
+        ArrayList<Path> roots = new ArrayList<>();
+        for (String name : List.of("project_coach_practice", "project-coach-practice")) {
+            Path path3 = path2.resolve(name);
+            if (!Files.exists(path3, LinkOption.NOFOLLOW_LINKS)) continue;
+            if (Files.isSymbolicLink(path3) || !Files.isDirectory(path3, LinkOption.NOFOLLOW_LINKS) || !path3.toRealPath(new LinkOption[0]).equals(path3)) {
+                throw new IOException("\u7ec3\u4e60\u6839\u76ee\u5f55\u4e0d\u662f\u666e\u901a\u76ee\u5f55\uff0c\u62d2\u7edd\u6e05\u7406\u3002");
+            }
+            roots.add(path3);
         }
-        if (Files.isSymbolicLink(path3) || !Files.isDirectory(path3, LinkOption.NOFOLLOW_LINKS) || !path3.toRealPath(new LinkOption[0]).equals(path3)) {
-            throw new IOException("\u7ec3\u4e60\u6839\u76ee\u5f55\u4e0d\u662f\u666e\u901a\u76ee\u5f55\uff0c\u62d2\u7edd\u6e05\u7406\u3002");
-        }
-        return path3;
+        return List.copyOf(roots);
+    }
+
+    private static boolean isExerciseName(Path root, Path directory) {
+        String pattern = root.getFileName().toString().equals("project_coach_practice")
+                ? "exercise_[0-9a-f]{32}"
+                : "exercise-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+        return directory.getFileName().toString().matches(pattern);
     }
 
     private static Candidate inspect(Path path, Path path3) throws IOException {
         boolean bl;
         String string;
         List<Path> list;
-        if (!path3.getParent().equals(path) || !path3.getFileName().toString().matches("exercise-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")) {
+        if (!path.equals(path3.getParent()) || !PracticeCleanup.isExerciseName(path, path3)) {
             return null;
         }
         if (Files.isSymbolicLink(path3) || !Files.isDirectory(path3, LinkOption.NOFOLLOW_LINKS) || !path3.toRealPath(new LinkOption[0]).equals(path3)) {
@@ -190,7 +199,8 @@ public final class PracticeCleanup {
     }
 
     public static void delete(Path path, Candidate candidate) throws IOException {
-        Path path2 = PracticeCleanup.safeRoot(path);
+        Path path2 = PracticeCleanup.safeRoots(path).stream()
+                .filter(root -> root.equals(candidate.directory().getParent())).findFirst().orElse(null);
         if (path2 == null) {
             throw new IOException("\u7ec3\u4e60\u76ee\u5f55\u5df2\u4e0d\u5b58\u5728\u3002");
         }

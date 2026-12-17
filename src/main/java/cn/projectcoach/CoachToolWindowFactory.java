@@ -193,10 +193,12 @@ implements ToolWindowFactory {
                 return;
             }
             try {
-                Path path2 = Path.of(project.getBasePath(), new String[0]);
+                VirtualFile sourceRoot = PracticeLocation.choose(project, true);
+                if (sourceRoot == null) return;
+                Path path2 = Path.of(sourceRoot.getPath());
                 List<PracticeCleanup.Candidate> list = PracticeCleanup.scan(path2);
                 if (list.isEmpty()) {
-                    Messages.showInfoMessage((Project)project, (String)("\u6ca1\u6709\u53ef\u5b89\u5168\u8bc6\u522b\u7684\u7ec3\u4e60\u76ee\u5f55\u3002\n\u626b\u63cf\u4f4d\u7f6e\uff1a" + String.valueOf(path2.resolve("project-coach-practice")) + "\n" + PracticeCleanup.diagnostics(path2)), (String)"\u6e05\u7406\u7ec3\u4e60");
+                    Messages.showInfoMessage((Project)project, (String)("\u6ca1\u6709\u53ef\u5b89\u5168\u8bc6\u522b\u7684\u7ec3\u4e60\u76ee\u5f55\u3002\n\u626b\u63cf\u4f4d\u7f6e\uff1a" + path2 + " (project_coach_practice / project-coach-practice)" + "\n" + PracticeCleanup.diagnostics(path2)), (String)"\u6e05\u7406\u7ec3\u4e60");
                     return;
                 }
                 JList<PracticeCleanup.Candidate> jList = new JList<PracticeCleanup.Candidate>((PracticeCleanup.Candidate[])list.toArray(PracticeCleanup.Candidate[]::new));
@@ -204,7 +206,7 @@ implements ToolWindowFactory {
                 JPanel jPanel2 = new JPanel(new BorderLayout());
                 jPanel2.add((Component)new JLabel("\u9009\u62e9\u8981\u6c38\u4e45\u5220\u9664\u7684\u76ee\u5f55\uff08\u542b\u5df2\u4fee\u6539\u7b54\u6848\u4e0e\u8bc1\u636e\uff09\uff1b\u989d\u5916\u6587\u4ef6/\u76ee\u5f55\u4f1a\u8df3\u8fc7"), "North");
                 jPanel2.add((Component)new JScrollPane(jList), "Center");
-                if (JOptionPane.showConfirmDialog(jPanel, jPanel2, "\u6e05\u7406\u9884\u89c8\uff1a" + String.valueOf(path2.resolve("project-coach-practice")), 2) != 0) {
+                if (JOptionPane.showConfirmDialog(jPanel, jPanel2, "\u6e05\u7406\u9884\u89c8\uff1a" + path2 + " (project_coach_practice / project-coach-practice)", 2) != 0) {
                     return;
                 }
                 List<PracticeCleanup.Candidate> list2 = jList.getSelectedValuesList();
@@ -289,18 +291,23 @@ implements ToolWindowFactory {
                 return;
             }
             String string = (String)jComboBox5.getSelectedItem();
+            VirtualFile sourceRoot = PracticeLocation.choose(project, false);
+            if (sourceRoot == null) return;
             WriteCommandAction.runWriteCommandAction((Project)project, () -> {
                 try {
-                    VirtualFile virtualFile = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(Path.of(project.getBasePath(), new String[0]));
+                    VirtualFile virtualFile = sourceRoot;
                     if (virtualFile == null) {
                         throw new IllegalStateException();
                     }
-                    VirtualFile virtualFile2 = virtualFile.findChild("project-coach-practice");
+                    VirtualFile virtualFile2 = virtualFile.findChild(PracticePackages.ROOT);
                     if (virtualFile2 == null) {
-                        virtualFile2 = virtualFile.createChildDirectory((Object)this, "project-coach-practice");
+                        virtualFile2 = virtualFile.createChildDirectory((Object)this, PracticePackages.ROOT);
                     }
-                    VirtualFile virtualFile3 = virtualFile2.createChildDirectory((Object)this, "exercise-" + String.valueOf(UUID.randomUUID()));
+                    String directory = PracticePackages.directory();
+                    String packageName = entry.fileName().endsWith(".java") ? PracticeLocation.packageName(project, sourceRoot, directory) : null;
+                    VirtualFile virtualFile3 = virtualFile2.createChildDirectory((Object)this, directory);
                     Map<String, String> map = PracticeFiles.generate(entry, string);
+                    if (packageName != null) map = PracticePackages.files(map, packageName);
                     for (Map.Entry<String, String> entry2 : map.entrySet()) {
                         VirtualFile virtualFile4;
                         int n = entry2.getKey().lastIndexOf(47);
@@ -326,7 +333,7 @@ implements ToolWindowFactory {
             Editor editor = FileEditorManager.getInstance((Project)project).getSelectedTextEditor();
             VirtualFile virtualFile2 = editor == null ? null : FileDocumentManager.getInstance().getFile(editor.getDocument());
             VirtualFile virtualFile3 = virtualFile = virtualFile2 == null || virtualFile2.getParent() == null ? null : virtualFile2.getParent().findChild("ANSWER.md");
-            if (virtualFile != null && virtualFile2.getParent().getName().startsWith("exercise-")) {
+            if (virtualFile != null && (virtualFile2.getParent().getName().startsWith("exercise-") || virtualFile2.getParent().getName().startsWith("exercise_"))) {
                 FileEditorManager.getInstance((Project)project).openFile(virtualFile, true);
                 return;
             }

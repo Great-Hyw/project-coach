@@ -6,7 +6,9 @@
 
 - 目标：IntelliJ IDEA 2026.3（263.*），插件运行需 JDK/JBR 25。保留原插件 ID `cn.projectcoach.idea`，作为旧版更新安装。
 - 在设置 → 插件 → 齿轮 → 从磁盘安装，选择 `dist/project-coach-0.9.11-restored.zip`，按 IDEA 提示重启。
-- 打开本地项目，在右侧 Project Coach 选择方向、章节、知识点及难度。生成时创建独立 `project-coach-practice/exercise-UUID`，不覆盖已有练习。
+- 打开本地项目，在右侧 Project Coach 选择方向、章节、知识点及难度。普通与 AI 生成均在项目已配置的源根内创建独立 `project_coach_practice/exercise_<UUID无连字符>`，不覆盖已有练习。Java/Spring 源码及配套断言自动声明与路径对应的包名（包含源根 package prefix）。只有一个源根时直接使用；多模块或多个源根时弹窗选择；没有源根时提示手动选择目录，不自动修改项目结构或源根配置。
+- 旧版含连字符的目录不会自动迁移或覆盖，请重新生成练习；如已有作答，先备份再手动合并，勿直接覆盖新文件的包声明。
+- 清理会列出有练习的源根，也兼容旧版项目根位置；先选择位置再预览删除，不递归扫描业务目录。
 - Java22、C11、Go13、Python14、Spring24、Vue11，共95题。框架、参数/返回值/边界、参考答案与讲解、独立断言资产随题生成。
 - Java/Spring 按题目使用不同类名；两个历史 Java 并发题保留 Inventory/RequestCounter。
 - 完成当前练习后打开其源码，使用“运行本题独立断言验收”，输入 Python 3.11+ 可执行文件绝对路径；也可在练习目录运行 `python run_acceptance.py`。

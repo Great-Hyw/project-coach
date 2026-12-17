@@ -45,6 +45,7 @@ public final class FixtureExport {
             }
             if (entry.fileName().endsWith(".java")) {
                 files.replaceAll((name, text) -> ExerciseNames.rename(text, entry.id()));
+                files = PracticePackages.files(files, PracticePackages.packageName("com.example", "exercise_fixture"));
             }
             files.put("FIXTURE-STATE.txt",
                 "id=" + entry.id() + "\nstack=" + entry.stack() + "\nmode=" + (starter ? "starter" : "reference")
