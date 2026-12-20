@@ -128,6 +128,22 @@ public final class AdvancedChallengeExercises {
             "实现 BitSet：bs_init 初始化 nbits 位（<=0 时仍可安全释放），bs_set/bs_reset 设置或清除第 i 位（越界忽略），bs_get 返回 0/1（越界返回 0），bs_popcount 返回置位总数，bs_and_count 返回两个位图的交集置位总数，bs_free 释放内存。",
             "跨 64 位边界设置与读取正确；越界访问安全；popcount 与交集计数正确；空位图可安全释放；链式哈希 put/get/remove/free 正确",
             "用 unsigned long 数组按 i/64 与 i%64 定位；统计时用 word &= word-1 逐位清除；初始化保证 words 至少为 1 避免空指针", "挑战");
+        add(list, "python-adv-thread-safe-counter", "Python", "进阶专题", "并发与线程", "线程安全的带分片计数器",
+            "实现 ShardedCounter(parts=4)：parts<1 或 parts>64 抛 ValueError。add(n=1) 线程安全地累加，允许并发调用；value() 返回当前总和（内部对每个分片分别加锁，不使用单一全局锁）；snapshot() 返回 (min_part, max_part, total)。另实现 AtomicBool 开关 with_switch(initial=False)：set(True/False) 线程安全，wait_for(expected, timeout) 在超时时间内等到值变为 expected 返回 True，超时返回 False。",
+            "多线程并发 add 后 value 精确等于总次数；parts 越界抛 ValueError；值变化后 wait_for 立即返回 True，未变化时在超时后返回 False；snapshot 返回各分片的最小/最大/总和",
+            "用 threading.Lock 数组保护每个分片，按线程 id 或轮询选分片；用 threading.Condition 实现 wait_for；add 时只锁自己的分片", "进阶");
+        add(list, "go-adv-workers", "Go", "进阶专题", "并发与 goroutine", "固定并发度的工作池",
+            "实现 Run(values []int, workers int, work func(int) (int, error)) ([]int, error)：workers<1 或 work==nil 时返回 error；用不超过 workers 个 goroutine 并发处理全部输入，结果必须与输入顺序一一对应；任何一个任务返回错误时尽快取消其余任务并返回该错误；values 为空时返回空切片且不启动 goroutine。",
+            "结果顺序与输入顺序一致；并发度不超过 workers（可用原子计数观测）；某任务报错后返回 error 且不泄漏 goroutine；空输入返回空切片",
+            "用带缓冲 channel 分发任务或用 semaphore 限制并发；结果写入带下标的结构再排序；用 context 或 done channel 通知取消；WaitGroup 等待全部 goroutine", "进阶");
+        add(list, "c-adv-thread-counter", "C", "进阶专题", "并发与线程", "分片线程安全计数器",
+            "实现 ThreadCounter：tc_init(&c, shards) 初始化（shards<=0 或 >64 返回 -1），tc_add(&c, id, n) 线程安全累加（id 可正可负），tc_value(&c) 返回总和，tc_destroy(&c) 释放资源。需要支持多个 pthread 并发调用 tc_add，不得使用单一全局锁保护所有分片。",
+            "tc_init/tc_add/tc_value/tc_destroy 基本语义正确；shards 越界返回 -1；多个 pthread 并发累加后总和精确；tc_destroy 可安全重复调用",
+            "每个分片一个 pthread_mutex_t，按 (id%shards+shards)%shards 选择分片；tc_value 逐分片加锁累加；tc_destroy 销毁全部互斥锁", "进阶");
+        add(list, "c-chal-thread-queue", "C", "挑战专题", "并发与线程", "线程安全有界阻塞队列",
+            "实现 ThreadQueue（环形缓冲 + pthread_mutex + pthread_cond）：tq_init(&q, capacity) capacity<=0 返回 -1；tq_push(&q, value) 入队成功返回 0，队长已满返回 1 且不阻塞，队列已关闭返回 -1；tq_pop(&q, &out) 出队成功返回 0，队列为空时阻塞等待直到有元素或队列关闭，队列关闭且为空时返回 1；tq_close 关闭队列并唤醒所有等待中的线程，关闭不清空已有元素；tq_destroy 释放资源，可安全重复调用。允许多个消费者并发 tq_pop。",
+            "容量满时 push 立即返回 1；空队列 pop 阻塞，push 后立即唤醒；close 后阻塞的 pop 返回 1；close 后 push 返回 -1；剩余元素仍可被 pop 取出；16 个线程并发 push/pop 不丢元素、不重复、不死锁",
+            "用环形数组保存元素（head/count），push/pop 全程持锁；pop 在 count==0 && !closed 时 pthread_cond_wait；push 后 signal 一个消费者，close 用 broadcast；所有等待都要放在 while 循环里防虚假唤醒", "挑战");
         add(list, "vue-adv-debounce", "Vue", "进阶专题", "组合函数与副作用", "可取消的防抖搜索框",
             "实现组件 <Practice :search=\"fn\" :delay=\"ms\">：输入框内容变化后在 delay 毫秒（默认 300）无新输入时才调用 search(keyword)，返回最新内容；空输入不调用 search 且取消待执行的调用；快速连续输入只调用最后一次；组件卸载时清理定时器。展示 loading、error 与结果列表，search 抛错时显示错误并清空结果。",
             "连续输入只在停止后调用一次 search；空关键字不触发搜索；search 失败显示错误；组件卸载后不再触发 pending 回调",
@@ -160,6 +176,14 @@ public final class AdvancedChallengeExercises {
             "实现受保护接口：GET /practice/items/{id} 公开读取（命中缓存时不得调用 repository.findById），DELETE /practice/items/{id} 需要认证且角色 ADMIN 才能删除；未认证返回 401，权限不足（例如普通用户）返回 403；结果按 id 缓存在注入的 SimpleCache 中，删除时必须清除对应缓存，删除后读取返回 404。使用 MockMvc 与 Mockito 验证调用次数。",
             "未认证 DELETE 返回 401；普通认证用户 DELETE 返回 403；未认证 GET 可读且相同 id 二次读取只调用 repository 一次；删除后缓存被清除",
             "控制器接收 java.security.Principal；缓存用 ConcurrentHashMap；未认证/权限不足分别返回 401/403；删除时先删仓储再清缓存", "挑战");
+        add(list, "java-chal-atomic-queue", "Java", "挑战专题", "并发与数据结构", "无锁有界队列：CAS 与内存序",
+            "实现 LockFreeQueue<E>(int capacity)：capacity<1 抛 IllegalArgumentException。offer(E value) 使用无锁方式（禁止 synchronized / ReentrantLock / 阻塞队列）尝试入队，成功返回 true，满时立即返回 false；poll() 无锁取出队首，空时返回 null；size() 返回当前元素个数的近似或精确值（并发下允许延迟但不得为负）；所有方法并发安全，20 个生产者与 20 个消费者并发时不得丢元素、不得重复元素、不得死循环。",
+            "多线程并发入队/出队后统计总数一致且无重复；满队时 offer 立即返回 false 且不阻塞；空队 poll 返回 null；源码中不得出现 synchronized、ReentrantLock、ArrayBlockingQueue 等锁或阻塞结构",
+            "用 AtomicReference 的 CAS 循环维护 head/tail 指针；用 AtomicInteger 做环形槽位定位与容量计数；处理 ABA 时可引入版本号或采用 Vyukov 算法；失败时重读指针而不是重试固定次数", "挑战");
+        add(list, "java-chal-rwlock", "Java", "挑战专题", "并发与数据结构", "读写锁：读并发与写独占",
+            "实现 RWLock：readLock()/readUnlock() 允许多个读者同时持有，writeLock()/writeUnlock() 与其他读者和写者互斥，写者优先（有写者等待时新读者需等待）。同时实现带版本的 KV 缓存 VersionedCache<K,V>：get 返回 Optional；put 返回递增版本号；支持 read 期间并发读、write 期间阻塞其他读写，并且读锁可重入、写锁不可重入但重复加读锁计数正确。",
+            "多个线程同时 read 可并行进入；write 期间其他线程不能进入读或写；有等待写者时新读者排队；版本号单调递增；readUnlock 与 readLock 配对后状态归零",
+            "用 synchronized 维护 readers/waitingWriters/writer 计数，或直接封装 ReentrantReadWriteLock；写者优先需在 readLock 中等待 waitingWriters==0；版本号用 AtomicLong", "挑战");
         return List.copyOf(list);
     }
 }

@@ -136,6 +136,14 @@ public final class ParameterDocs {
             case "spring-adv-web" -> "\n## 参数、返回值与边界\n\n### 参数与含义\ncustomer：非空白字符串；amount：正整数\n\n### 返回值\n成功返回 201 与 {id, customer, amount}；失败返回 400/500 与字段错误\n\n### 边界与错误\n空白与缺失字段都返回 400；仓储异常返回 500 且不泄露堆栈";
             case "spring-chal-jdbc" -> "\n## 参数、返回值与边界\n\n### 参数与含义\norderKey：非空幂等键；productId：商品 id；quantity：正整数\n\n### 返回值\n返回扣减后的库存快照；库存不足抛 IllegalStateException；参数非法抛 IllegalArgumentException\n\n### 边界与错误\n重复 orderKey 不重复扣减；并发下 stock 不为负；事务失败后流水与幂等键一并回滚";
             case "spring-chal-security" -> "\n## 参数、返回值与边界\n\n### 参数与含义\nid：路径参数；角色通过 Spring Security 认证信息传递\n\n### 返回值\nGET 返回 200 与商品 JSON 或 404；DELETE 返回 204 或 403/401\n\n### 边界与错误\n未认证返回 401；USER 删除返回 403；删除后缓存清理，后续读取返回 404";
+            case "java-adv-thread-pool" -> "\n## 参数、返回值与边界\n\n### 参数与含义\nworkers：线程数，<1 抛 IllegalArgumentException；submit(Callable)：提交任务并返回结果句柄\n\n### 返回值\n结果句柄的 get(timeoutMillis) 返回任务结果，超时抛 TimeoutException，任务异常原样抛出\n\n### 边界与错误\n最多 workers 个任务并发；按提交顺序执行；关闭后 submit 被拒绝；close 等待所有任务完成";
+            case "java-adv-barrier" -> "\n## 参数、返回值与边界\n\n### 参数与含义\nparties：参与者数量，<1 抛 IllegalArgumentException；await(timeoutMillis)：等待时间毫秒\n\n### 返回值\n所有 parties 个线程到齐后同时返回 true；超时返回 false 且不参与放行\n\n### 边界与错误\n一轮结束后栅栏可复用；超时线程不减少其他轮次的计数";
+            case "java-chal-atomic-queue" -> "\n## 参数、返回值与边界\n\n### 参数与含义\ncapacity：容量，<1 抛 IllegalArgumentException；offer(value)：value 非 null；poll()：取出并移除队首\n\n### 返回值\noffer 成功返回 true、满队返回 false；poll 空队返回 null；size 返回当前元素数\n\n### 边界与错误\n无锁实现需保证多线程下不丢元素、size 不为负";
+            case "java-chal-rwlock" -> "\n## 参数、返回值与边界\n\n### 参数与含义\nkey/value：非空字符串；get(key)：读锁内查询；put(key,value)：写锁内写入\n\n### 返回值\nget 返回 Optional；put 返回写入后的版本号（从 1 递增）\n\n### 边界与错误\n多个读者可并发；写者独占；重复 put 覆盖旧值并递增版本号";
+            case "python-adv-thread-safe-counter" -> "\n## 参数、返回值与边界\n\n### 参数与含义\nparts：分片数，1..64，非法抛 ValueError；add(n)：每个分片加 n，默认 1\n\n### 返回值\nvalue() 返回总和；snapshot() 返回 (最小, 最大, 总和)\n\n### 边界与错误\n非法 parts（含 bool）抛 ValueError；多线程并发 add 不丢计数";
+            case "go-adv-workers" -> "\n## 参数、返回值与边界\n\n### 参数与含义\nvalues：待处理输入；workers：并发数，<1 返回错误；work：处理函数，可为 nil（返回错误）\n\n### 返回值\n返回与 values 等长的结果切片，顺序对应输入下标；work 出错时返回错误\n\n### 边界与错误\n并发度不超过 workers；出错后其余 worker 跳过剩余任务；空输入返回空切片";
+            case "c-adv-thread-counter" -> "\n## 参数、返回值与边界\n\n### 参数与含义\nshards：分片数 1..64；tc_add(c, id, n)：给 id 对应分片加 n；tc_init/tc_destroy 成对使用\n\n### 返回值\ntc_init 成功 0、非法 -1；tc_value 返回总和\n\n### 边界与错误\n非法分片数返回 -1；负数 id 按取模映射；tc_destroy 幂等，之后 tc_value 为 0";
+            case "c-chal-thread-queue" -> "\n## 参数、返回值与边界\n\n### 参数与含义\ntq_init(q, capacity)：capacity>0；tq_push(q, v)：满时立即返回 1；tq_pop(q, &v)：空时阻塞等待；tq_close 广播唤醒\n\n### 返回值\n成功 0；满或已关闭的 push 返回 1 或 -1；关闭后空 pop 返回 1\n\n### 边界与错误\ncapacity<=0 时 init 返回 -1；关闭后 push 返回 -1 且不阻塞；阻塞 pop 被 close 唤醒";
                         default -> "";
         };
     }

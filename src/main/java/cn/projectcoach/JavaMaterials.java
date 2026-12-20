@@ -759,6 +759,289 @@ public class Practice {
 
 
 
+        linkedHashMap.put("java-adv-thread-pool", new ExerciseMaterial("Practice.java", """
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
+public final class Practice implements AutoCloseable {
+    private final BlockingQueue<Task<?>> queue = new LinkedBlockingQueue<>();
+    private final List<Thread> threads = new ArrayList<>();
+    private volatile boolean closed;
+
+    private record Task<T>(Callable<T> callable, CompletableFuture<T> future) {}
+
+    public Practice(int workers) {
+        /*<implement>*/
+        if (workers < 1) throw new IllegalArgumentException("workers 至少为 1");
+        for (int i = 0; i < workers; i++) {
+            Thread t = new Thread(this::work, "pool-" + i);
+            threads.add(t);
+            t.start();
+        }
+        /*</implement>*/
+    }
+
+    public <T> Future<T> submit(Callable<T> task) {
+        /*<implement>*/
+        Objects.requireNonNull(task, "task");
+        if (closed) throw new IllegalStateException("pool closed");
+        CompletableFuture<T> future = new CompletableFuture<>();
+        queue.offer(new Task<>(task, future));
+        return future;
+        /*</implement>*/
+    }
+
+    private void work() {
+        /*<implement>*/
+        while (true) {
+            Task<?> task;
+            try {
+                task = queue.take();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+            if (task == STOP) {
+                if (closed) return;
+                continue;
+            }
+            run(task);
+        }
+        /*</implement>*/
+    }
+
+    private static final Task<Void> STOP = new Task<>(null, null);
+
+    private <T> void run(Task<T> task) {
+        /*<implement>*/
+        try {
+            T value = task.callable().call();
+            task.future().complete(value);
+        } catch (Throwable error) {
+            task.future().completeExceptionally(error);
+        }
+        /*</implement>*/
+    }
+
+    @Override
+    public void close() {
+        /*<implement>*/
+        closed = true;
+        for (int i = 0; i < threads.size(); i++) queue.offer(STOP);
+        for (Thread t : threads) {
+            try {
+                t.join();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+        /*</implement>*/
+    }
+}
+""", "用 LinkedBlockingQueue 存任务，工作线程 take 直到收到停止标记；CompletableFuture 把结果或异常传给调用方；close 先拒绝新提交，再投递与工作线程数量相同的停止标记并 join。"));
+        linkedHashMap.put("java-adv-barrier", new ExerciseMaterial("Practice.java", """
+import java.util.Objects;
+import java.util.concurrent.locks.Condition;
+import java.util.concurrent.locks.ReentrantLock;
+
+public final class Practice {
+    private final ReentrantLock lock = new ReentrantLock();
+    private final Condition trip = lock.newCondition();
+    private final int parties;
+    private int arrived;
+    private int generation;
+
+    public Practice(int parties) {
+        /*<implement>*/
+        if (parties < 1) throw new IllegalArgumentException("parties 至少为 1");
+        this.parties = parties;
+        /*</implement>*/
+    }
+
+    public boolean await(long timeoutMillis) throws InterruptedException {
+        /*<implement>*/
+        if (timeoutMillis < 0) throw new IllegalArgumentException("timeout 不能为负");
+        lock.lockInterruptibly();
+        try {
+            int gen = generation;
+            arrived++;
+            if (arrived == parties) {
+                generation++;
+                arrived = 0;
+                trip.signalAll();
+                return true;
+            }
+            long nanos = java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(timeoutMillis);
+            while (generation == gen) {
+                if (nanos <= 0L) {
+                    if (generation == gen) {
+                        arrived--;
+                        return false;
+                    }
+                    return true;
+                }
+                nanos = trip.awaitNanos(nanos);
+            }
+            return true;
+        } finally {
+            lock.unlock();
+        }
+        /*</implement>*/
+    }
+}
+""", "用代数 generation 区分轮次，等待循环里必须重新检查代数；超时线程在离开时把 arrived 减回去，不影响其他轮次；signalAll 唤醒同一轮次的全部等待者。"));
+        linkedHashMap.put("java-chal-atomic-queue", new ExerciseMaterial("Practice.java", """
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+
+public final class Practice {
+    private static final class Node {
+        Object value;
+        volatile Node next;
+        Node(Object value) { this.value = value; }
+    }
+
+    private final int capacity;
+    private final AtomicReference<Node> head = new AtomicReference<>();
+    private final AtomicReference<Node> tail = new AtomicReference<>();
+    private final AtomicInteger size = new AtomicInteger();
+
+    public Practice(int capacity) {
+        /*<implement>*/
+        if (capacity < 1) throw new IllegalArgumentException("capacity 至少为 1");
+        this.capacity = capacity;
+        /*</implement>*/
+    }
+
+    public boolean offer(Object value) {
+        /*<implement>*/
+        Objects.requireNonNull(value, "value");
+        if (!tryIncrement()) return false;
+        Node node = new Node(value);
+        while (true) {
+            Node last = tail.get();
+            if (last == null) {
+                if (head.compareAndSet(null, node)) {
+                    tail.compareAndSet(null, node);
+                    return true;
+                }
+                tail.compareAndSet(null, head.get());
+                continue;
+            }
+            if (last.next == null) {
+                if (LAST_NEXT.compareAndSet(last, null, node)) {
+                    tail.compareAndSet(last, node);
+                    return true;
+                }
+            } else {
+                tail.compareAndSet(last, last.next);
+            }
+        }
+        /*</implement>*/
+    }
+
+    private static final java.util.concurrent.atomic.AtomicReferenceFieldUpdater<Node, Node> LAST_NEXT =
+        java.util.concurrent.atomic.AtomicReferenceFieldUpdater.newUpdater(Node.class, Node.class, "next");
+
+    private boolean tryIncrement() {
+        /*<implement>*/
+        while (true) {
+            int current = size.get();
+            if (current >= capacity) return false;
+            if (size.compareAndSet(current, current + 1)) return true;
+        }
+        /*</implement>*/
+    }
+
+    public Object poll() {
+        /*<implement>*/
+        while (true) {
+            Node first = head.get();
+            if (first == null) return null;
+            if (head.compareAndSet(first, first.next)) {
+                size.decrementAndGet();
+                return first.value;
+            }
+        }
+        /*</implement>*/
+    }
+
+    public int size() {
+        /*<implement>*/
+        return Math.max(0, size.get());
+        /*</implement>*/
+    }
+}
+""", "尾指针采用 CAS 推进；入队前先用 CAS 占容量名额，失败则立即返回 false，保证满队时不阻塞；出队通过 CAS 更新 head，空队返回 null。"));
+        linkedHashMap.put("java-chal-rwlock", new ExerciseMaterial("Practice.java", """
+import java.util.Optional;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
+
+public final class Practice {
+    private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock(true);
+    private final java.util.Map<String, String> data = new java.util.HashMap<>();
+    private final java.util.concurrent.atomic.AtomicLong version = new java.util.concurrent.atomic.AtomicLong();
+
+    public void readLock() {
+        /*<implement>*/
+        lock.readLock().lock();
+        /*</implement>*/
+    }
+
+    public void readUnlock() {
+        /*<implement>*/
+        lock.readLock().unlock();
+        /*</implement>*/
+    }
+
+    public void writeLock() {
+        /*<implement>*/
+        lock.writeLock().lock();
+        /*</implement>*/
+    }
+
+    public void writeUnlock() {
+        /*<implement>*/
+        lock.writeLock().unlock();
+        /*</implement>*/
+    }
+
+    public Optional<String> get(String key) {
+        /*<implement>*/
+        readLock();
+        try {
+            return Optional.ofNullable(data.get(key));
+        } finally {
+            readUnlock();
+        }
+        /*</implement>*/
+    }
+
+    public long put(String key, String value) {
+        /*<implement>*/
+        writeLock();
+        try {
+            data.put(key, value);
+            return version.incrementAndGet();
+        } finally {
+            writeUnlock();
+        }
+        /*</implement>*/
+    }
+}
+""", "直接封装公平模式的 ReentrantReadWriteLock 实现读并发与写独占；版本号用 AtomicLong 递增；get/put 内部成对加解锁，避免锁泄漏。"));
         return Map.copyOf(linkedHashMap);
     }
 }

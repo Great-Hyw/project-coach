@@ -6,7 +6,7 @@ import subprocess
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
-NAME = "project-coach-0.9.17-restored"
+NAME = "project-coach-0.9.18-restored"
 
 
 def archive(target, entries):

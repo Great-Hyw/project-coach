@@ -30,7 +30,7 @@ public final class NativeAcceptanceSelfTest {
                     }
                 }
             }
-            check(rejected == 32, "Unexpected Java starter count: " + rejected);
+            check(rejected == 36, "Unexpected Java starter count: " + rejected);
             System.out.println("PASS native unfinished Java rejected: " + rejected);
             return;
         }

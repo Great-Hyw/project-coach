@@ -205,6 +205,74 @@ class TokenBucket:
         return False
         # /*</implement>*/
 """, "令牌桶按时间线性补充令牌，上限为 capacity。`_refill` 用注入的 time_func 计算经过时间，避免时间倒退时出现负补充（max(0.0, ...)）。被拒绝的请求不扣令牌。"));
+        linkedHashMap.put("python-adv-thread-safe-counter", new ExerciseMaterial("practice.py", """
+import itertools
+import threading
+
+
+class ShardedCounter:
+    def __init__(self, parts=4):
+        # /*<implement>*/
+        if not isinstance(parts, int) or isinstance(parts, bool) or parts < 1 or parts > 64:
+            raise ValueError("parts must be 1..64")
+        self._parts = parts
+        self._locks = [threading.Lock() for _ in range(parts)]
+        self._counts = [0] * parts
+        self._next = itertools.count()
+        # /*</implement>*/
+
+    def add(self, n=1):
+        # /*<implement>*/
+        i = next(self._next) % self._parts
+        with self._locks[i]:
+            self._counts[i] += n
+        # /*</implement>*/
+
+    def value(self):
+        # /*<implement>*/
+        total = 0
+        for lock, count in zip(self._locks, self._counts):
+            with lock:
+                total += count
+        return total
+        # /*</implement>*/
+
+    def snapshot(self):
+        # /*<implement>*/
+        vals = []
+        for lock, count in zip(self._locks, self._counts):
+            with lock:
+                vals.append(count)
+        return (min(vals), max(vals), sum(vals))
+        # /*</implement>*/
+
+
+class AtomicBool:
+    def __init__(self, initial=False):
+        # /*<implement>*/
+        self._value = bool(initial)
+        self._cond = threading.Condition()
+        # /*</implement>*/
+
+    def set(self, value):
+        # /*<implement>*/
+        with self._cond:
+            self._value = bool(value)
+            self._cond.notify_all()
+        # /*</implement>*/
+
+    def value(self):
+        # /*<implement>*/
+        with self._cond:
+            return self._value
+        # /*</implement>*/
+
+    def wait_for(self, expected, timeout):
+        # /*<implement>*/
+        with self._cond:
+            return self._cond.wait_for(lambda: self._value == bool(expected), timeout=timeout)
+        # /*</implement>*/
+""", "每个分片独立加锁，累加时按轮询选择分片，避免所有线程争用同一把锁；value 求和无需加锁即可读到近似一致的值。AtomicBool 用 Condition.wait_for 实现带超时的等待。"));
         return Map.copyOf(linkedHashMap);
     }
 }

@@ -548,6 +548,152 @@ void hmap_free(HMap *m) {
     m->nbuckets = 0;
 }
 """, "位图以 64 位字数组存储，下标 i 对应 `word[i/64]` 的第 `i%64` 位。popcount 用 `word &= word-1` 逐个清除最低置位；交集计数对两个字做按位与后再计数。边界检查避免越界读写。"));
+        linkedHashMap.put("c-adv-thread-counter", new ExerciseMaterial("main.c", """
+#include <pthread.h>
+#include <stdlib.h>
+
+#define TC_MAX_SHARDS 64
+
+typedef struct ThreadCounter {
+    /*<implement>*/
+    int shards;
+    pthread_mutex_t locks[TC_MAX_SHARDS];
+    long long counts[TC_MAX_SHARDS];
+    /*</implement>*/
+} ThreadCounter;
+
+int tc_init(ThreadCounter *c, int shards) {
+    /*<implement>*/
+    if (!c || shards <= 0 || shards > TC_MAX_SHARDS) return -1;
+    c->shards = shards;
+    for (int i = 0; i < shards; i++) {
+        c->counts[i] = 0;
+        pthread_mutex_init(&c->locks[i], NULL);
+    }
+    return 0;
+    /*</implement>*/
+}
+
+void tc_add(ThreadCounter *c, int id, long long n) {
+    /*<implement>*/
+    if (!c || c->shards <= 0) return;
+    int i = ((id % c->shards) + c->shards) % c->shards;
+    pthread_mutex_lock(&c->locks[i]);
+    c->counts[i] += n;
+    pthread_mutex_unlock(&c->locks[i]);
+    /*</implement>*/
+}
+
+long long tc_value(ThreadCounter *c) {
+    /*<implement>*/
+    long long total = 0;
+    if (!c) return 0;
+    for (int i = 0; i < c->shards; i++) {
+        pthread_mutex_lock(&c->locks[i]);
+        total += c->counts[i];
+        pthread_mutex_unlock(&c->locks[i]);
+    }
+    return total;
+    /*</implement>*/
+}
+
+void tc_destroy(ThreadCounter *c) {
+    /*<implement>*/
+    if (!c) return;
+    for (int i = 0; i < c->shards; i++) pthread_mutex_destroy(&c->locks[i]);
+    c->shards = 0;
+    /*</implement>*/
+}
+
+int main(void) { return 0; }
+""", "每个分片一把 pthread_mutex_t，tc_add 按 id 取模映射到分片；tc_value 逐分片加锁读取后求和；tc_destroy 销毁全部互斥锁并清零分片数，可安全重复销毁。"));
+        linkedHashMap.put("c-chal-thread-queue", new ExerciseMaterial("main.c", """
+#include <pthread.h>
+#include <stdlib.h>
+
+typedef struct ThreadQueue {
+    /*<implement>*/
+    pthread_mutex_t lock;
+    pthread_cond_t not_empty;
+    int *items;
+    int capacity;
+    int head;
+    int count;
+    int closed;
+    /*</implement>*/
+} ThreadQueue;
+
+int tq_init(ThreadQueue *q, int capacity) {
+    /*<implement>*/
+    if (!q || capacity <= 0) return -1;
+    q->items = malloc(sizeof(int) * (size_t)capacity);
+    if (!q->items) return -1;
+    q->capacity = capacity;
+    q->head = q->count = 0;
+    q->closed = 0;
+    pthread_mutex_init(&q->lock, NULL);
+    pthread_cond_init(&q->not_empty, NULL);
+    return 0;
+    /*</implement>*/
+}
+
+int tq_push(ThreadQueue *q, int value) {
+    /*<implement>*/
+    if (!q) return -1;
+    pthread_mutex_lock(&q->lock);
+    if (q->closed || q->count == q->capacity) {
+        pthread_mutex_unlock(&q->lock);
+        return q->closed ? -1 : 1;
+    }
+    int tail = (q->head + q->count) % q->capacity;
+    q->items[tail] = value;
+    q->count++;
+    pthread_cond_signal(&q->not_empty);
+    pthread_mutex_unlock(&q->lock);
+    return 0;
+    /*</implement>*/
+}
+
+int tq_pop(ThreadQueue *q, int *value) {
+    /*<implement>*/
+    if (!q || !value) return -1;
+    pthread_mutex_lock(&q->lock);
+    while (q->count == 0 && !q->closed) pthread_cond_wait(&q->not_empty, &q->lock);
+    if (q->count == 0) {
+        pthread_mutex_unlock(&q->lock);
+        return 1;
+    }
+    *value = q->items[q->head];
+    q->head = (q->head + 1) % q->capacity;
+    q->count--;
+    pthread_mutex_unlock(&q->lock);
+    return 0;
+    /*</implement>*/
+}
+
+void tq_close(ThreadQueue *q) {
+    /*<implement>*/
+    if (!q) return;
+    pthread_mutex_lock(&q->lock);
+    q->closed = 1;
+    pthread_cond_broadcast(&q->not_empty);
+    pthread_mutex_unlock(&q->lock);
+    /*</implement>*/
+}
+
+void tq_destroy(ThreadQueue *q) {
+    /*<implement>*/
+    if (!q) return;
+    pthread_cond_destroy(&q->not_empty);
+    pthread_mutex_destroy(&q->lock);
+    free(q->items);
+    q->items = NULL;
+    q->capacity = q->count = q->head = 0;
+    /*</implement>*/
+}
+
+int main(void) { return 0; }
+""", "环形缓冲 + 互斥锁 + 条件变量实现有界阻塞队列：tq_push 满时立即返回 1（不阻塞），关闭后返回 -1；tq_pop 空时等待，关闭后返回 1；tq_close 广播唤醒所有等待者。"));
         return Map.copyOf(linkedHashMap);
     }
 }

@@ -53,6 +53,16 @@ public final class AdvancedExercises {
             "实现 Document(id, text) 与 top(List<Document> documents, String term, int limit)：按非字母数字分隔切词并统一小写，统计 term 在各文档中的出现次数，只返回次数大于 0 的文档；按次数降序、次数相同按 id 升序，取前 limit 个。term 前后空白忽略，limit<=0 返回空列表；documents 或 term 为 null 抛 NullPointerException，重复 id 抛 IllegalArgumentException。",
             "词频不同时按次数降序；次数相同时按 id 升序；没有命中的词返回空列表；limit 截断且 limit<=0 为空；重复文档 id 被拒绝",
             "Pattern；Matcher；HashMap；Comparator");
+        add(list, "java-adv-thread-pool", "Java", "进阶专题", "并发与多线程",
+            "固定大小线程池：执行、等待与关闭",
+            "实现 ThreadPool(int workers)：workers<1 时抛 IllegalArgumentException。submit(Callable<T> task) 把任务排入队列并返回结果句柄，句柄带 get(timeoutMillis)（超时抛 TimeoutException）；工作线程按提交顺序取出任务执行，最多同时执行 workers 个任务；任务抛出的异常必须通过句柄传给调用方；close() 等待已提交任务完成后结束线程，并拒绝之后的新提交（抛 IllegalRejectedExecutionException 或 IllegalStateException）；等待线程被中断时恢复中断标志并抛出异常。",
+            "任务结果与异常能通过句柄拿到；最多只有 workers 个任务同时运行；队列中的任务按 FIFO 执行；关闭后提交被拒绝；关闭前已提交的任务全部完成",
+            "用 ArrayBlockingQueue 或 LinkedBlockingQueue 存任务；每个工作线程循环 take 直到收到停止标记；结果用 CompletableFuture 或 FutureTask 保存；close 先置停止标志再 join");
+        add(list, "java-adv-barrier", "Java", "进阶专题", "并发与多线程",
+            "倒计时栅栏：所有参与者到齐才继续",
+            "实现 CountdownBarrier(int parties)：parties<1 抛 IllegalArgumentException。await(timeoutMillis) 阻塞直到正好 parties 个线程同时到达，此时所有线程一起放行并返回 true；等待超过 timeoutMillis 返回 false 且不参与放行，其他线程仍能按剩余人数完成等待或超时；达到 parties 次等待后栅栏可重复使用；等待被中断时抛出 InterruptedException 并恢复中断标志。",
+            "N 个线程全部到达后才同时继续；少于 parties 个线程超时返回 false；一轮结束后栅栏可再次使用；超时线程不减少其他轮次计数",
+            "用 ReentrantLock + Condition 或 Phaser；用代数 generation 区分轮次，避免旧线程误唤醒；等待循环里检查 generation 与已到达计数");
         return list;
     }
 }

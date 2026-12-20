@@ -1,7 +1,7 @@
 <idea-plugin>
     <id>cn.projectcoach.idea</id>
     <name>Project Coach 开发能力训练</name>
-    <version>0.9.17-restored</version>
+    <version>0.9.18-restored</version>
     <!-- 构建号不设上限：同一平台 API 在 2026.3.x 之后的小版本与后续版本继续可用，
          避免每次 IDEA 小版本更新后因 until-build 被判定不兼容。 -->
     <idea-version since-build="263"/>
