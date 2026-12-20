@@ -2,6 +2,8 @@
 
 这是从用户找回的 0.8.0 安装包反编译、修复编译错误后继续开发的恢复版，不是遗失 0.9.10 源码的逐字备份。原安装包未修改。课程与参考实现来自历史包，不使用此前从零草稿替代。
 
+最新安装包：[Release v0.9.15-restored](https://github.com/Great-Hyw/project-coach/releases/tag/v0.9.15-restored)（历史版本见 [Releases](https://github.com/Great-Hyw/project-coach/releases)）。
+
 ## 安装与使用
 
 - 兼容范围：`<idea-version since-build="263"/>`，不设上限，2026.3 及以后各版本（含 2026.3.2 补丁版和后续大版本）都能直接安装，不必等插件重新打包。字节码按 Java 21 目标编译，可在 JBR 21 及以上运行。保留原插件 ID `cn.projectcoach.idea`，作为旧版更新安装。
