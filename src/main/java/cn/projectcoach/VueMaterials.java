@@ -28,6 +28,182 @@ public final class VueMaterials {
         VueMaterials.add(linkedHashMap, "vue-engineering", "<script setup lang=\"ts\">\nimport { ref } from 'vue'\nimport {loadUser, type User} from './api'\nconst props = defineProps<{ baseUrl: string }>()\nconst user = ref<User | null>(null), error = ref('')\nfunction decode(value: unknown): User {/*<implement>*/\n  if (typeof value !== 'object' || value === null || !('id' in value) || !('name' in value) || !Number.isSafeInteger(value.id) || typeof value.name !== 'string') throw new Error('\u975e\u6cd5\u54cd\u5e94')\n  return {id: value.id as number, name: value.name}\n/*</implement>*/}\nasync function load() {/*<implement>*/\n  error.value = ''\n  try {\n    user.value = await loadUser(props.baseUrl)\n  } catch { user.value = null; error.value = '\u52a0\u8f7d\u5931\u8d25\u6216\u54cd\u5e94\u683c\u5f0f\u9519\u8bef' }\n/*</implement>*/}\n</script>\n<template><button @click=\"load\">\u52a0\u8f7d</button><p role=\"alert\">{{ error }}</p><p>{{ user?.name }}</p></template>\n", "baseUrl \u7531\u5bbf\u4e3b import.meta.env.VITE_API_BASE_URL \u4f20\u5165\uff0c\u793a\u4f8b\u7edd\u5bf9 /api/user \u4f1a\u4ece\u6e90\u7ad9\u6839\u8def\u5f84\u8bf7\u6c42\u3002\u5b8c\u6574 API \u5c42\u5e94\u62bd\u51fa api.ts \u5e76\u914d\u7f6e vue-tsc --noEmit \u4e0e vite build\uff1b\u914d\u5957\u6587\u4ef6\u8865\u9f50\uff0cunknown \u5728\u8fd0\u884c\u65f6\u9a8c\u8bc1\u540e\u624d\u6784\u9020 User\u3002");
         VueMaterials.add(linkedHashMap, "legacy-6", "<script setup>\nimport { ref, watch, onUnmounted } from 'vue'\nconst props = defineProps({ search: {type: Function, required: true} })\nconst keyword = ref(''), results = ref([]), loading = ref(false), error = ref('')\nlet requestId = 0, controller\nasync function run(query) {/*<implement>*/\n  const id = ++requestId\n  controller?.abort(); controller = new AbortController()\n  error.value = ''; results.value = []; loading.value = false\n  if (!query.trim()) return\n  loading.value = true\n  try {\n    const data = await props.search(query, controller.signal)\n    if (id === requestId) results.value = data\n  } catch (failure) {\n    if (id === requestId && failure?.name !== 'AbortError') error.value = '\u641c\u7d22\u5931\u8d25'\n  } finally { if (id === requestId) loading.value = false }\n/*</implement>*/}\nwatch(keyword, run)\nonUnmounted(() => { requestId++; controller?.abort() })\n</script>\n<template><input v-model=\"keyword\" aria-label=\"\u641c\u7d22\"><p v-if=\"loading\">\u641c\u7d22\u4e2d</p><p role=\"alert\">{{ error }}</p><pre>{{ results }}</pre></template>\n", "search(query, signal) \u901a\u8fc7 prop \u6ce8\u5165\uff1bAbortController \u8282\u7701\u5de5\u4f5c\uff0c\u5e8f\u53f7\u4ecd\u5fc5\u8981\uff0c\u56e0\u4e3a\u5b9e\u73b0\u53ef\u80fd\u4e0d\u652f\u6301\u53d6\u6d88\u3002loading \u548c\u9519\u8bef\u4e5f\u53d7\u540c\u4e00\u5e8f\u53f7\u4fdd\u62a4\uff0c\u5378\u8f7d\u4f7f\u6240\u6709\u65e7\u56de\u8c03\u5931\u6548\uff1b\u9700\u53ef\u63a7 Promise \u4e71\u5e8f\u6d4b\u8bd5\u3002");
         VueMaterials.add(linkedHashMap, "legacy-7", "<script setup>\nimport { ref } from 'vue'\nconst props = defineProps({create: {type: Function, required: true}})\nconst text = ref(''), submitting = ref(false), succeeded = ref(false), error = ref('')\nlet requestId = crypto.randomUUID(), payload = null\nasync function submit() {/*<implement>*/\n  if (submitting.value || succeeded.value || !text.value.trim()) return\n  if (payload === null) payload = {text: text.value.trim()}\n  submitting.value = true; error.value = ''\n  try { await props.create(payload, requestId); succeeded.value = true }\n  catch { error.value = '\u63d0\u4ea4\u5931\u8d25\uff1b\u91cd\u8bd5\u5c06\u6cbf\u7528\u76f8\u540c\u8bf7\u6c42\u53f7\u4e0e\u5185\u5bb9' }\n  finally { submitting.value = false }\n/*</implement>*/}\nfunction reset() {/*<implement>*/\n  if (submitting.value) return\n  requestId = crypto.randomUUID(); payload = null; succeeded.value = false; text.value = ''; error.value = ''\n/*</implement>*/}\n</script>\n<template><input v-model=\"text\" :disabled=\"submitting || succeeded\"><button :disabled=\"submitting || succeeded\" @click=\"submit\">\u63d0\u4ea4/\u91cd\u8bd5</button><button :disabled=\"submitting\" @click=\"reset\">\u65b0\u5efa\u53e6\u4e00\u5355</button><p role=\"alert\">{{ error }}</p><p v-if=\"succeeded\">\u6210\u529f</p></template>\n", "\u7b2c\u4e00\u6b21\u63d0\u4ea4\u51bb\u7ed3\u5185\u5bb9\uff0c\u5931\u8d25\u91cd\u8bd5\u6cbf\u7528 key+\u539f\u5185\u5bb9\uff0c\u9632\u6b62\u54cd\u5e94\u4e22\u5931\u540e\u53d8\u6210\u53e6\u4e00\u5355\uff1b\u663e\u5f0f\u65b0\u5efa\u624d\u751f\u6210\u65b0 key\u3002\u8f93\u5165\u7f16\u8f91\u4e0d\u4f1a\u6539\u53d8\u5df2\u51bb\u7ed3\u91cd\u8bd5\u5185\u5bb9\uff0c\u771f\u5b9e UI \u5e94\u63d0\u793a\u6216\u9501\u5b9a\uff1b\u524d\u7aef\u72b6\u6001\u4e0d\u80fd\u8de8\u5237\u65b0/\u591a\u6807\u7b7e\u4fdd\u969c\u5e42\u7b49\uff0c\u670d\u52a1\u7aef\u552f\u4e00\u7ea6\u675f\u4ecd\u5fc5\u9700\u3002");
+        linkedHashMap.put("vue-adv-debounce", new ExerciseMaterial("Practice.vue", """
+<script setup>
+import { ref, watch, onUnmounted } from 'vue'
+const props = defineProps({ search: { type: Function, required: true }, delay: { type: Number, default: 300 } })
+const keyword = ref('')
+const results = ref([]), loading = ref(false), error = ref('')
+let timer = null, version = 0
+function run(query) {/*<implement>*/
+  const current = ++version
+  error.value = ''
+  loading.value = true
+  Promise.resolve(props.search(query))
+    .then(data => { if (current === version) results.value = data })
+    .catch(() => { if (current === version) { results.value = []; error.value = '搜索失败' } })
+    .finally(() => { if (current === version) loading.value = false })
+/*</implement>*/}
+watch(keyword, (value) => {/*<implement>*/
+  if (timer !== null) clearTimeout(timer)
+  results.value = []; error.value = ''
+  if (!value.trim()) { version++; loading.value = false; return }
+  timer = setTimeout(() => { timer = null; run(value) }, props.delay)
+/*</implement>*/})
+onUnmounted(() => { if (timer !== null) clearTimeout(timer); version++ })
+</script>
+<template>
+  <input v-model="keyword" aria-label="搜索">
+  <p v-if="loading">搜索中</p><p role="alert">{{ error }}</p>
+  <ul><li v-for="item in results" :key="item">{{ item }}</li></ul>
+</template>
+""", "使用 `setTimeout` 防抖，每次输入先清理旧的定时器；卸载时清理并递增 `version` 使未完成的旧响应失效。搜索前清空结果，空输入只更新状态不触发回调。"));
+        linkedHashMap.put("vue-adv-pagination", new ExerciseMaterial("Practice.vue", """
+<script setup>
+import { ref, computed } from 'vue'
+const props = defineProps({ load: { type: Function, required: true }, pageSize: { type: Number, default: 10 } })
+const page = ref(1), items = ref([]), total = ref(0), loading = ref(false), error = ref('')
+const pages = computed(() => Math.max(1, Math.ceil(total.value / props.pageSize)))
+let version = 0
+async function fetchPage(target) {/*<implement>*/
+  const current = ++version
+  loading.value = true; error.value = ''
+  try {
+    const data = await props.load(target)
+    if (current !== version) return
+    if (!data || !Array.isArray(data.items) || !Number.isSafeInteger(data.total) || data.total < 0) throw new Error('invalid')
+    items.value = data.items; total.value = data.total; page.value = target
+  } catch {
+    if (current === version) error.value = '加载失败'
+  } finally {
+    if (current === version) loading.value = false
+  }
+/*</implement>*/}
+async function go(delta) {/*<implement>*/
+  const next = page.value + delta
+  if (loading.value || next < 1 || next > pages.value) return
+  await fetchPage(next)
+/*</implement>*/}
+fetchPage(1)
+</script>
+<template>
+  <p v-if="error" role="alert">{{ error }}</p>
+  <ul><li v-for="item in items" :key="item.id">{{ item.name }}</li></ul>
+  <p>第 {{ page }} / {{ pages }} 页，共 {{ total }} 条</p>
+  <button aria-label="上一页" :disabled="loading || page <= 1" @click="go(-1)">上一页</button>
+  <button aria-label="下一页" :disabled="loading || page >= pages" @click="go(1)">下一页</button>
+</template>
+""", "`version` 请求序号在每次加载时递增，响应回来后只有最新序号才写入状态，旧响应被丢弃。`go` 中同时检查边界与 loading，避免重复触发。页码只在成功响应后更新，失败时保留原页码。"));
+        linkedHashMap.put("vue-chal-undo", new ExerciseMaterial("Practice.vue", """
+<script setup>
+import { ref, computed, watch } from 'vue'
+const props = defineProps({ initial: { type: Array, default: () => [] } })
+const items = ref(clone(props.initial))
+const past = ref([]), future = ref([])
+function clone(list) { return Array.isArray(list) ? list.map(row => ({ id: row.id, text: row.text, done: !!row.done })) : [] }
+function commit(next) {/*<implement>*/
+  past.value = [...past.value, clone(items.value)]
+  future.value = []
+  items.value = next
+/*</implement>*/}
+function add(text) {/*<implement>*/
+  const value = text.trim()
+  if (!value) return
+  commit([...items.value, { id: crypto.randomUUID(), text: value, done: false }])
+/*</implement>*/}
+function toggle(id) {/*<implement>*/
+  commit(items.value.map(row => row.id === id ? { ...row, done: !row.done } : row))
+/*</implement>*/}
+function remove(id) {/*<implement>*/
+  commit(items.value.filter(row => row.id !== id))
+/*</implement>*/}
+function undo() {/*<implement>*/
+  if (!past.value.length) return
+  const last = past.value[past.value.length - 1]
+  past.value = past.value.slice(0, -1)
+  future.value = [clone(items.value), ...future.value]
+  items.value = last
+/*</implement>*/}
+function redo() {/*<implement>*/
+  if (!future.value.length) return
+  const [next, ...rest] = future.value
+  future.value = rest
+  past.value = [...past.value, clone(items.value)]
+  items.value = next
+/*</implement>*/}
+watch(() => props.initial, (next) => { items.value = clone(next); past.value = []; future.value = [] })
+const draft = ref('')
+const depth = computed(() => past.value.length)
+</script>
+<template>
+  <input v-model="draft" aria-label="新增"><button aria-label="添加" @click="add(draft); draft = ''">添加</button>
+  <button aria-label="撤销" :disabled="!past.length" @click="undo">撤销</button>
+  <button aria-label="重做" :disabled="!future.length" @click="redo">重做</button>
+  <span>撤销栈 {{ depth }}</span>
+  <ul><li v-for="row in items" :key="row.id"><input type="checkbox" :checked="row.done" @change="toggle(row.id)">{{ row.text }}<button @click="remove(row.id)">删除</button></li></ul>
+</template>
+""", "用 `past`/`future` 两个快照栈实现撤销/重做：每次 commit 前把当前列表深拷贝压入 past，同时清空 future；undo 弹出 past 顶部并把当前状态压入 future 头部；redo 反之。所有操作都通过 commit 走统一入口，props 变化时整体重置。"));
+        linkedHashMap.put("vue-chal-form", new ExerciseMaterial("Practice.vue", """
+<script setup>
+import { reactive, computed, ref, watch } from 'vue'
+const props = defineProps({ save: { type: Function, required: true }, storage: { type: Object, default: () => null } })
+const step = ref(0)
+const form = reactive({ name: '', email: '' })
+const busy = ref(false), message = ref(''), error = ref('')
+const nameError = computed(() => form.name.trim() ? '' : '姓名必填')
+const emailError = computed(() => /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(form.email) ? '' : '邮箱格式不正确')
+function readDraft() {/*<implement>*/
+  try {
+    if (!props.storage) return
+    const raw = props.storage.getItem('draft')
+    if (!raw) return
+    const data = JSON.parse(raw)
+    if (typeof data.name === 'string') form.name = data.name
+    if (typeof data.email === 'string') form.email = data.email
+  } catch { /* 存储不可用时忽略 */ }
+/*</implement>*/}
+watch(form, () => {/*<implement>*/
+  try {
+    if (props.storage) props.storage.setItem('draft', JSON.stringify({ name: form.name, email: form.email }))
+  } catch { /* 忽略存储失败 */ }
+/*</implement>*/}, { deep: true })
+function next() {/*<implement>*/
+  if (nameError.value) return
+  step.value = 1
+/*</implement>*/}
+function back() { step.value = 0; error.value = '' }
+async function submit() {/*<implement>*/
+  if (busy.value || nameError.value || emailError.value) return
+  busy.value = true; error.value = ''; message.value = ''
+  try {
+    await props.save({ name: form.name.trim(), email: form.email })
+    form.name = ''; form.email = ''; step.value = 0; message.value = '已保存'
+    try { props.storage?.removeItem('draft') } catch { /* 忽略 */ }
+  } catch {
+    error.value = '保存失败，请重试'
+  } finally {
+    busy.value = false
+  }
+/*</implement>*/}
+readDraft()
+</script>
+<template>
+  <form @submit.prevent="submit">
+    <template v-if="step === 0">
+      <label>姓名<input v-model="form.name" aria-label="姓名"></label>
+      <p v-if="form.name && nameError" role="alert">{{ nameError }}</p>
+      <button type="button" aria-label="下一步" :disabled="!!nameError" @click="next">下一步</button>
+    </template>
+    <template v-else>
+      <label>邮箱<input v-model="form.email" aria-label="邮箱"></label>
+      <p v-if="form.email && emailError" role="alert">{{ emailError }}</p>
+      <button type="button" aria-label="上一步" @click="back">上一步</button>
+      <button type="submit" aria-label="提交" :disabled="busy || !!emailError">提交</button>
+    </template>
+  </form>
+  <p role="status">{{ message }}</p><p v-if="error" role="alert">{{ error }}</p>
+</template>
+""", "两步状态由 `step` 控制，姓名校验通过才能前进；`watch(form, deep)` 把草稿持久化到注入的 storage（所有存储调用都 try/catch）。提交前再次校验并防止重复提交，成功后清空表单与草稿，失败保留输入。"));
         return Map.copyOf(linkedHashMap);
     }
 }

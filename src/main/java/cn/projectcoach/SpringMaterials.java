@@ -41,6 +41,149 @@ public final class SpringMaterials {
         SpringMaterials.add(linkedHashMap, "springall-websocket", "package cn.practice;\nimport org.springframework.web.socket.*;\nimport org.springframework.web.socket.handler.TextWebSocketHandler;\nimport java.util.concurrent.ConcurrentHashMap;\nimport java.util.Map;\nimport org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;\npublic class Practice extends TextWebSocketHandler {\n    private final Map<String,WebSocketSession> sessions=new ConcurrentHashMap<>();\n    @Override public void afterConnectionEstablished(WebSocketSession session)throws Exception {/*<implement>*/\n        if(session.getPrincipal()==null){session.close(CloseStatus.POLICY_VIOLATION);return;}\n        session.setTextMessageSizeLimit(4096);\n        sessions.put(session.getId(),new ConcurrentWebSocketSessionDecorator(session,2000,8192));\n    /*</implement>*/}\n    @Override protected void handleTextMessage(WebSocketSession session,TextMessage message)throws Exception {/*<implement>*/\n        if(message.getPayloadLength()>4096){session.close(CloseStatus.TOO_BIG_TO_PROCESS);return;}\n        // \u4e0d\u63a5\u53d7\u5ba2\u6237\u7aef\u58f0\u660e\u7528\u6237ID/\u8ba2\u9605\u4ed6\u4eba\u7684\u6307\u4ee4\uff0c\u6b64\u7aef\u70b9\u53ea\u652f\u6301\u672c\u4eba\u901a\u77e5\u3002\n        session.close(CloseStatus.POLICY_VIOLATION);\n    /*</implement>*/}\n    public void notifyUser(String username,String text)throws Exception {/*<implement>*/\n        if(text.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>4096)throw new IllegalArgumentException();\n        for(WebSocketSession session:sessions.values())if(session.isOpen()&&session.getPrincipal()!=null&&username.equals(session.getPrincipal().getName()))session.sendMessage(new TextMessage(text));\n    /*</implement>*/}\n    @Override public void afterConnectionClosed(WebSocketSession session,CloseStatus status){sessions.remove(session.getId());}\n    @Override public void handleTransportError(WebSocketSession session,Throwable error)throws Exception{sessions.remove(session.getId());session.close(CloseStatus.SERVER_ERROR);}\n}\n", "\u9700 starter-websocket\u4e0eSecurity\u53d7\u4fdd\u62a4\u63e1\u624b\uff1bWebSocketConfigurer\u6ce8\u518c /practice/notifications \u5e76\u9650\u5b9a\u7cbe\u786eorigin\uff0c\u4e0d\u80fd\u4fe1\u4efb\u67e5\u8be2\u53c2\u6570\u7528\u6237ID\u3002\u53ea\u5141\u8bb8\u670d\u52a1\u7aef\u6309Principal\u53d1\u9001\u672c\u4eba\u901a\u77e5\uff0c\u65e0\u4efb\u610f\u8ba2\u9605\u63a5\u53e3\uff1b\u65ad\u5f00/\u9519\u8bef\u79fb\u9664\u4f1a\u8bdd\uff0cConcurrent\u88c5\u9970\u5668\u9650\u5236\u5e76\u53d1\u53d1\u9001\u7f13\u51b2\u3002\u5b9e\u9645\u9700\u8981\u8fde\u63a5\u7ea7\u96c6\u6210\u6d4b\u8bd5\u3001\u7a7a\u95f2\u8d85\u65f6\u548c\u6162\u5ba2\u6237\u7aef\u7b56\u7565\u3002");
         SpringMaterials.add(linkedHashMap, "legacy-4", "package cn.practice;\nimport org.springframework.jdbc.core.JdbcTemplate;\nimport org.springframework.transaction.annotation.Transactional;\nimport org.springframework.stereotype.Service;\n@Service\npublic class Practice {\n    private final JdbcTemplate jdbc;\n    public Practice(JdbcTemplate jdbc){this.jdbc=jdbc;}\n    @Transactional public void order(long productId,int quantity) {/*<implement>*/\n        if(productId<=0||quantity<=0)throw new IllegalArgumentException();\n        int changed=jdbc.update(\"UPDATE practice_stock SET stock=stock-? WHERE product_id=? AND stock>=?\",quantity,productId,quantity);\n        if(changed!=1)throw new IllegalStateException(\"not enough stock\");\n        jdbc.update(\"INSERT INTO practice_orders(product_id,quantity) VALUES(?,?)\",productId,quantity);\n    /*</implement>*/}\n}\n", "\u540c\u4e00DataSource\u4e8b\u52a1\uff0cstock\u8868\u4e3b\u952eproduct_id\u4e14CHECK(stock>=0)\uff0corders\u63d2\u5165\u6545\u969c\u629b\u8fd0\u884c\u65f6\u5f02\u5e38\u56de\u6eda\u3002\u901a\u8fc7\u6ce8\u5165\u7684Spring\u4ee3\u7406\u8c03\u7528\uff0c\u4e0d\u80fd\u81ea\u8c03\u7528\u3002100\u5e76\u53d1\u8bf7\u6c42\u5e93\u5b5810\u7684\u771f\u5b9eDB\u6d4b\u8bd5\u3001\u6545\u969c\u56de\u6eda\u6d4b\u8bd5\u5fc5\u9700\uff1b\u4e0d\u80fdMock JdbcTemplate\u5192\u5145\u6570\u636e\u5e93\u9501\u8bc1\u660e\u3002");
         SpringMaterials.add(linkedHashMap, "legacy-5", "package cn.practice;\nimport org.springframework.jdbc.core.JdbcTemplate;\nimport org.springframework.transaction.support.TransactionTemplate;\nimport org.springframework.dao.DuplicateKeyException;\nimport org.springframework.stereotype.Service;\n@Service\npublic class Practice {\n    public record Order(long id,String product,int quantity){}\n    private final JdbcTemplate jdbc;private final TransactionTemplate tx;\n    public Practice(JdbcTemplate jdbc,TransactionTemplate tx){this.jdbc=jdbc;this.tx=tx;}\n    // \u5916\u5c42\u4e0d\u80fd\u5df2\u6709\u4e8b\u52a1\uff1b\u5931\u8d25\u4e8b\u52a1\u9000\u51fa\u540e\u624d\u67e5\u8be2\u5df2\u63d0\u4ea4\u8d62\u5bb6\u3002\n    public Order create(long user,String request,String product,int quantity) {/*<implement>*/\n        if(user<=0||request==null||request.isBlank()||product==null||product.isBlank()||quantity<=0)throw new IllegalArgumentException();\n        try {tx.executeWithoutResult(status->jdbc.update(\"INSERT INTO practice_idempotent_orders(user_id,request_id,product,quantity) VALUES(?,?,?,?)\",user,request,product,quantity));}\n        catch(DuplicateKeyException duplicate){/* \u67e5\u8be2\u5728\u5931\u8d25\u4e8b\u52a1\u7ed3\u675f\u540e\u8fdb\u884c */}\n        Order order=jdbc.queryForObject(\"SELECT id,product,quantity FROM practice_idempotent_orders WHERE user_id=? AND request_id=?\",(rs,n)->new Order(rs.getLong(1),rs.getString(2),rs.getInt(3)),user,request);\n        if(order==null||!order.product().equals(product)||order.quantity()!=quantity)throw new IllegalArgumentException(\"idempotency key payload conflict\");\n        return order;\n    /*</implement>*/}\n}\n", "\u8868\u9700UNIQUE(user_id,request_id)\uff0cid\u81ea\u589e\u4e3b\u952e\uff1b\u76f8\u540ckey\u5b58\u50a8\u539f\u4e1a\u52a1\u53c2\u6570\u4f5c\u4e00\u81f4\u6027\u6bd4\u8f83\u3002TransactionTemplate\u987b\u914d\u7f6eREQUIRES_NEW\u4ee5\u907f\u514d\u5916\u5c42\u4e8b\u52a1\u6c61\u67d3\uff0c\u67e5\u8be2\u9694\u79bb\u5e94\u8bfb\u5df2\u63d0\u4ea4\uff1b\u66f4\u7a33\u59a5\u9650\u5236\u5165\u53e3\u4e0d\u5e26\u4e8b\u52a1\u3002\u91cd\u590d\u952e\u6765\u6e90\u5e94\u53ea\u542b\u8be5\u4e1a\u52a1\u7ea6\u675f\uff0c\u5176\u4ed6\u552f\u4e00\u952e\u5f02\u5e38\u4e0d\u80fd\u4e00\u6982\u541e\u6389\u3002\u5e76\u53d150\u6b21\u3001\u53c2\u6570\u51b2\u7a81\u3001\u54cd\u5e94\u4e22\u5931\u91cd\u8bd5\u9700\u771f\u5b9eDB\u9a8c\u8bc1\u3002");
+        linkedHashMap.put("spring-adv-ioc", new ExerciseMaterial("Practice.java", """
+package cn.practice;
+import org.springframework.context.annotation.*;
+import org.springframework.core.env.Environment;
+@Configuration
+public class Practice {
+    public interface Channel { String name(); String send(String message); }
+    public static final class EmailChannel implements Channel {
+        public String name() {return "email";}
+        public String send(String message) {/*<implement>*/
+            return "email:" + message;
+        /*</implement>*/}
+    }
+    public static final class SmsChannel implements Channel {
+        public String name() {return "sms";}
+        public String send(String message) {/*<implement>*/
+            return "sms:" + message;
+        /*</implement>*/}
+    }
+    @Bean Channel emailChannel() {return new EmailChannel();}
+    @Bean Channel smsChannel() {return new SmsChannel();}
+    @Bean NoticeService noticeService(Environment env, java.util.List<Channel> channels) {/*<implement>*/
+        String channel = env.getProperty("notice.channel", "email");
+        int retries = Integer.parseInt(env.getProperty("notice.retries", "1"));
+        if (retries <= 0) throw new IllegalStateException("notice.retries must be positive");
+        Channel active = channels.stream().filter(c -> c.name().equals(channel)).findFirst()
+                .orElseThrow(() -> new IllegalStateException("unknown notice.channel: " + channel));
+        return new NoticeService(active.name(), retries);
+    /*</implement>*/}
+    public static final class NoticeService {
+        private final String channel;
+        private final int retries;
+        public NoticeService(String channel, int retries) {this.channel=channel;this.retries=retries;}
+        public String notify(String message) {/*<implement>*/
+            return retry(message, channel);
+        /*</implement>*/}
+        public String retry(String message, String targetChannel) {/*<implement>*/
+            if (message == null || message.isBlank()) throw new IllegalArgumentException("message required");
+            if (!channel.equals(targetChannel)) throw new IllegalStateException("channel mismatch");
+            if (retries <= 0) throw new IllegalStateException("invalid retry count");
+            return channel + ":" + message;
+        /*</implement>*/}
+    }
+}
+""", "基线：Java 21、Spring Boot 3.x（jakarta 命名空间），放入 cn.practice 包；不能直接复制到 SpringAll 旧版项目。\n把渠道选择建模为接口 Channel 的多个 @Bean，NoticeService 在装配阶段读取 Environment：未知渠道或 notice.retries <= 0 时直接抛异常让 ApplicationContextRunner 观察到启动失败；notify 走 retry 校验空消息与渠道一致性。"));
+        linkedHashMap.put("spring-adv-web", new ExerciseMaterial("Practice.java", """
+package cn.practice;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+import org.springframework.http.*;
+import org.springframework.stereotype.Service;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.*;
+import java.util.*;
+@RestController @RequestMapping("/practice/orders")
+public class Practice {
+    public interface OrderRepository { long save(Order order); }
+    public record Order(long id, String customer, int amount) {}
+    private final OrderRepository repository;
+    public Practice(OrderRepository repository) {this.repository=repository;}
+    @PostMapping public ResponseEntity<Order> create(@Valid @RequestBody OrderRequest request) {/*<implement>*/
+        long id = repository.save(new Order(0, request.customer().trim(), request.amount()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(new Order(id, request.customer().trim(), request.amount()));
+    /*</implement>*/}
+    public record OrderRequest(@NotBlank String customer, @Positive int amount) {}
+    @RestControllerAdvice public static class Errors {
+        @ExceptionHandler(MethodArgumentNotValidException.class)
+        ResponseEntity<Map<String,String>> invalid(MethodArgumentNotValidException error) {/*<implement>*/
+            Map<String,String> fields = new TreeMap<>();
+            error.getBindingResult().getFieldErrors().forEach(e -> fields.putIfAbsent(e.getField(), e.getDefaultMessage()));
+            return ResponseEntity.badRequest().body(fields);
+        /*</implement>*/}
+        @ExceptionHandler(RuntimeException.class)
+        ResponseEntity<Map<String,String>> unexpected(RuntimeException error) {/*<implement>*/
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("error", "internal error"));
+        /*</implement>*/}
+    }
+}
+""", "基线：Java 21、Spring Boot 3.x（jakarta 命名空间），放入 cn.practice 包；不能直接复制到 SpringAll 旧版项目。\n控制器方法用 @PostMapping 与 @Valid 接收记录 DTO（字段加 @NotBlank/@Positive），仓储通过构造器注入；@RestControllerAdvice 捕获 MethodArgumentNotValidException 把字段错误映射为 JSON，其他运行时异常统一 500 且不泄露堆栈。"));
+        linkedHashMap.put("spring-chal-jdbc", new ExerciseMaterial("Practice.java", """
+package cn.practice;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+import java.util.*;
+@Service
+public class Practice {
+    private final JdbcTemplate jdbc;
+    public Practice(JdbcTemplate jdbc) {this.jdbc=jdbc;}
+    @Transactional public int decorate(String orderKey, long productId, int quantity) {/*<implement>*/
+        if (orderKey == null || orderKey.isBlank() || productId <= 0 || quantity <= 0) throw new IllegalArgumentException("invalid argument");
+        List<Integer> done = jdbc.query("SELECT qty FROM practice_ledger WHERE order_key = ?", (rs, i) -> rs.getInt(1), orderKey);
+        if (!done.isEmpty()) {
+            return jdbc.queryForObject("SELECT stock FROM practice_stock_challenge WHERE id = ?", Integer.class, productId);
+        }
+        int changed = jdbc.update("UPDATE practice_stock_challenge SET stock = stock - ? WHERE id = ? AND stock >= ?", quantity, productId, quantity);
+        if (changed != 1) throw new IllegalStateException("not enough stock");
+        jdbc.update("INSERT INTO practice_ledger(order_key, product, qty) VALUES(?,?,?)", orderKey, productId, quantity);
+        return jdbc.queryForObject("SELECT stock FROM practice_stock_challenge WHERE id = ?", Integer.class, productId);
+    /*</implement>*/}
+}
+""", "基线：Java 21、Spring Boot 3.x（jakarta 命名空间），放入 cn.practice 包；不能直接复制到 SpringAll 旧版项目。\n扣减使用带条件的 UPDATE（SET stock = stock - ? WHERE id = ? AND stock >= ?），影响行数为 0 视为库存不足；幂等依赖唯一键 order_key，先查流水命中则直接返回当前库存；重试应包裹整个事务（TransactionTemplate），避免在回滚事务内继续执行。测试用 H2 内存库与并发线程验证不超卖。"));
+        linkedHashMap.put("spring-chal-security", new ExerciseMaterial("Practice.java", """
+package cn.practice;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import java.security.Principal;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+@RestController @RequestMapping("/practice/items")
+public class Practice {
+    public record Item(String id, String name) {}
+    public interface ItemRepository { Optional<Item> findById(String id); void deleteById(String id); }
+    public static final class SimpleCache {
+        private final Map<String, Item> values = new ConcurrentHashMap<>();
+        public Optional<Item> get(String id) {return Optional.ofNullable(values.get(id));}
+        public void put(String id, Item item) {values.put(id, item);}
+        public void evict(String id) {values.remove(id);}
+    }
+    private final ItemRepository repository;
+    private final SimpleCache cache;
+    public Practice(ItemRepository repository, SimpleCache cache) {this.repository=repository;this.cache=cache;}
+    @GetMapping("/{id}") public ResponseEntity<Item> get(@PathVariable String id) {/*<implement>*/
+        Optional<Item> hit = cache.get(id);
+        if (hit.isPresent()) return ResponseEntity.ok(hit.get());
+        Item item = repository.findById(id).orElse(null);
+        if (item == null) return ResponseEntity.notFound().build();
+        cache.put(id, item);
+        return ResponseEntity.ok(item);
+    /*</implement>*/}
+    @DeleteMapping("/{id}") public ResponseEntity<Void> delete(@PathVariable String id, Principal principal) {/*<implement>*/
+        if (principal == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        if (!"admin".equals(principal.getName())) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        repository.deleteById(id);
+        cache.evict(id);
+        return ResponseEntity.noContent().build();
+    /*</implement>*/}
+}
+""", "基线：Java 21、Spring Boot 3.x（jakarta 命名空间），放入 cn.practice 包；不能直接复制到 SpringAll 旧版项目。\nGET 先查 SimpleCache，未命中才访问仓储并回填；DELETE 依据 Principal 判断认证与角色（ADMIN 才允许），成功后先删仓储再 evict 缓存。standalone MockMvc 不装配安全过滤器，所以权限判定直接写在控制器里：principal 为 null 返回 401，非管理员返回 403。"));
         return Map.copyOf(linkedHashMap);
     }
 }

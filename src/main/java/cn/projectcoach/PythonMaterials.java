@@ -31,6 +31,180 @@ public final class PythonMaterials {
         PythonMaterials.add(linkedHashMap, "testing", "import unittest\nfrom unittest.mock import Mock\n\nclass OrderService:\n    def __init__(self, mailer):\n        self.mailer = mailer\n        self.orders = []\n\n    def create(self, email: str, amount: int) -> int:\n        # /*<implement>*/\n        if not email or type(amount) is not int or amount <= 0:\n            raise ValueError(\"\u975e\u6cd5\u8ba2\u5355\")\n        self.mailer.send(email, amount)\n        self.orders.append((email, amount))\n        return len(self.orders)\n        # /*</implement>*/\n\nclass ServiceTests(unittest.TestCase):\n    def setUp(self):\n        self.mailer = Mock()\n        self.service = OrderService(self.mailer)\n\n    def test_success(self):\n        # /*<implement>*/\n        self.assertEqual(self.service.create(\"a@example.test\", 100), 1)\n        self.mailer.send.assert_called_once_with(\"a@example.test\", 100)\n        self.assertEqual(self.service.orders, [(\"a@example.test\", 100)])\n        # /*</implement>*/\n\n    def test_failure(self):\n        # /*<implement>*/\n        self.mailer.send.side_effect = OSError(\"offline\")\n        with self.assertRaises(OSError):\n            self.service.create(\"a@example.test\", 100)\n        self.assertEqual(self.service.orders, [])\n        # /*</implement>*/\n\n    def test_invalid(self):\n        # /*<implement>*/\n        with self.assertRaises(ValueError):\n            self.service.create(\"\", -1)\n        self.mailer.send.assert_not_called()\n        # /*</implement>*/\n\nif __name__ == \"__main__\":\n    unittest.main()\n", "\u6bcf\u6b21 setUp \u521b\u5efa\u72ec\u7acb\u72b6\u6001\uff1b\u53ea mock \u5916\u90e8\u90ae\u4ef6\uff0c\u4e0d\u66ff\u6362\u88ab\u6d4b\u4e1a\u52a1\u65b9\u6cd5\u3002\u5b9a\u4e49\u53d1\u9001\u5931\u8d25\u4e0d\u5199\u5165\u8ba2\u5355\u7684\u6559\u5b66\u7b56\u7565\uff0c\u751f\u4ea7\u9700\u6301\u4e45\u5316\u4e8b\u52a1/outbox\uff0c\u4e0d\u80fd\u8ba4\u4e3a\u90ae\u4ef6\u4e0e\u6570\u636e\u5e93\u5177\u5907\u539f\u5b50\u6027\u3002");
         PythonMaterials.add(linkedHashMap, "concurrency", "from threading import Lock, Thread, Barrier\n\nclass Inventory:\n    def __init__(self, stock: int):\n        if type(stock) is not int or stock < 0:\n            raise ValueError(\"\u975e\u6cd5\u5e93\u5b58\")\n        self._stock = stock\n        self._lock = Lock()\n\n    def reserve(self, count: int) -> bool:\n        # /*<implement>*/\n        if type(count) is not int or count <= 0:\n            raise ValueError(\"\u975e\u6cd5\u6570\u91cf\")\n        with self._lock:\n            if self._stock < count:\n                return False\n            self._stock -= count\n            return True\n        # /*</implement>*/\n\n    def remaining(self) -> int:\n        with self._lock:\n            return self._stock\n\ndef stress(rounds=20):\n    # /*<implement>*/\n    for _ in range(rounds):\n        inventory = Inventory(100)\n        start = Barrier(20)\n        results = [False] * 20\n        def worker(index):\n            start.wait()\n            results[index] = inventory.reserve(10)\n        threads = [Thread(target=worker, args=(i,)) for i in range(20)]\n        for thread in threads:\n            thread.start()\n        for thread in threads:\n            thread.join()\n        assert sum(results) == 10 and inventory.remaining() == 0\n    # /*</implement>*/\n\nif __name__ == \"__main__\":\n    stress()\n", "\u68c0\u67e5\u548c\u6263\u51cf\u5728\u540c\u4e00\u4e34\u754c\u533a\uff0cwith \u5373\u4f7f\u5f02\u5e38\u4e5f\u91ca\u653e\u9501\uff1b\u7ed3\u679c\u5404\u5199\u72ec\u7acb\u69fd\u4f4d\u5e76\u5728 join \u540e\u7edf\u8ba1\u3002\u6d4b\u8bd5\u4e0d\u662f\u5f62\u5f0f\u5316\u8bc1\u660e\uff0cGIL \u4e0d\u80fd\u4ee3\u66ff\u4e1a\u52a1\u9501\uff0c\u4e5f\u4e0d\u652f\u6301\u591a\u8fdb\u7a0b\u5e93\u5b58\u3002");
         PythonMaterials.add(linkedHashMap, "asyncio", "import asyncio\n\nasync def batch(values, limit: int, timeout: float):\n    # \u5951\u7ea6\uff1a\u5931\u8d25\u4f5c\u4e3a\u7ed3\u679c\u8fd4\u56de\uff1b\u5916\u90e8\u53d6\u6d88\u5219\u4f20\u64ad\uff0c\u5e76\u7b49\u5f85\u5168\u90e8\u5b50\u4efb\u52a1\u9000\u51fa\u3002\n    # /*<implement>*/\n    if type(limit) is not int or limit <= 0 or timeout <= 0:\n        raise ValueError(\"\u975e\u6cd5\u5e76\u53d1\u6570\u6216\u8d85\u65f6\")\n    gate = asyncio.Semaphore(limit)\n    active, peak = 0, 0\n    async def worker(value):\n        nonlocal active, peak\n        async with gate:\n            active += 1\n            peak = max(peak, active)\n            try:\n                async with asyncio.timeout(timeout):\n                    await asyncio.sleep(value)\n                    return value\n            finally:\n                active -= 1\n    tasks = [asyncio.create_task(worker(value)) for value in values]\n    try:\n        return await asyncio.gather(*tasks, return_exceptions=True), peak\n    finally:\n        for task in tasks:\n            if not task.done():\n                task.cancel()\n        await asyncio.gather(*tasks, return_exceptions=True)\n    # /*</implement>*/\n\nasync def check():\n    results, peak = await batch([0.001, 0.1, 0.001], 2, 0.02)\n    assert peak <= 2 and isinstance(results[1], TimeoutError)\n    task = asyncio.create_task(batch([10, 10], 1, 20))\n    await asyncio.sleep(0)\n    task.cancel()\n    try:\n        await task\n    except asyncio.CancelledError:\n        pass\n    else:\n        raise AssertionError(\"\u5e94\u4f20\u64ad\u53d6\u6d88\")\n    assert not [t for t in asyncio.all_tasks() if t is not asyncio.current_task() and not t.done()]\n\nif __name__ == \"__main__\":\n    asyncio.run(check())\n", "\u4fe1\u53f7\u91cf\u9650\u5236\u8fd0\u884c\u4e2d\u7684\u64cd\u4f5c\uff0c\u8d85\u65f6\u4ece\u83b7\u53d6\u8bb8\u53ef\u540e\u5f00\u59cb\uff0cfinally \u64a4\u9500\u5e76\u7b49\u5f85\u5b50\u4efb\u52a1\u3002\u6240\u6709\u8f93\u5165\u4ecd\u5404\u521b\u5efa\u4e00\u4e2a Task\uff0c\u53ea\u9002\u5408\u6709\u9650\u6279\u6b21\uff1b\u5927\u89c4\u6a21\u8f93\u5165\u5e94\u6539\u56fa\u5b9a worker+\u6709\u754c Queue\uff0c\u907f\u514d\u628a\u5e76\u53d1\u4e0a\u9650\u8bef\u8ba4\u4e3a\u5185\u5b58\u4e0a\u9650\u3002");
+        linkedHashMap.put("python-adv-parser", new ExerciseMaterial("practice.py", """
+def parse_csv(line: str) -> list[str]:
+    # /*<implement>*/
+    if line is None:
+        raise TypeError("line must be str")
+    fields: list[str] = []
+    current: list[str] = []
+    in_quotes = False
+    field_start = True
+    for ch in line:
+        if in_quotes:
+            if ch == '"':
+                in_quotes = False
+            else:
+                current.append(ch)
+        elif ch == '"' and field_start:
+            in_quotes = True
+            field_start = False
+        elif ch == ",":
+            fields.append("".join(current))
+            current = []
+            field_start = True
+        else:
+            field_start = False
+            current.append(ch)
+    if in_quotes:
+        raise ValueError("unterminated quote")
+    fields.append("".join(current))
+    return fields
+    # /*</implement>*/
+""", "状态机用 in_quotes 区分引号内外；字段起始位置决定引号是开启还是普通字符。Python 中空字符串迭代不会执行循环，末尾统一 append 当前缓冲即可返回 ['']。"));
+        linkedHashMap.put("python-adv-stat", new ExerciseMaterial("practice.py", """
+from decimal import Decimal, InvalidOperation
+
+
+def summary(rows):
+    # /*<implement>*/
+    result = {}
+    for category, amount in rows:
+        if not category or not str(category).strip():
+            raise ValueError("category required")
+        try:
+            value = Decimal(str(amount))
+        except (InvalidOperation, TypeError) as exc:
+            raise ValueError(f"invalid amount: {amount!r}") from exc
+        if value < 0:
+            raise ValueError("amount must be non-negative")
+        entry = result.setdefault(category, {"count": 0, "total": Decimal("0"), "max": Decimal("0")})
+        entry["count"] += 1
+        entry["total"] += value
+        if value > entry["max"]:
+            entry["max"] = value
+    return result
+    # /*</implement>*/
+""", "用 setdefault 初始化每个分类的统计项；Decimal 从字符串构造避免 float 二进制误差；非法输入用 `raise ... from` 保留原因。空 rows 返回 {}。"));
+        linkedHashMap.put("python-chal-interval", new ExerciseMaterial("practice.py", """
+def merge(intervals):
+    # /*<implement>*/
+    parsed = []
+    for interval in intervals:
+        if len(interval) != 2:
+            raise ValueError("each interval must have two elements")
+        start, end = interval
+        if start > end:
+            raise ValueError("start must not exceed end")
+        parsed.append((start, end))
+    parsed.sort()
+    merged = []
+    for start, end in parsed:
+        if merged and start <= merged[-1][1] + 1:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+    return merged
+    # /*</implement>*/
+
+
+def coverage(merged):
+    # /*<implement>*/
+    return sum(end - start + 1 for start, end in merged)
+    # /*</implement>*/
+""", "先把输入规范成 tuple 列表再排序，避免修改调用方数据；合并时判断 `start <= last_end + 1` 即可把相邻闭区间合并。coverage 利用闭区间长度 end-start+1 求和。"));
+        linkedHashMap.put("python-chal-graph", new ExerciseMaterial("practice.py", """
+from collections import deque
+
+
+def topo_order(graph):
+    # /*<implement>*/
+    indegree = {node: 0 for node in graph}
+    dependents = {node: [] for node in graph}
+    for node, deps in graph.items():
+        for dep in deps:
+            if dep not in graph:
+                raise ValueError(f"unknown dependency: {dep}")
+            indegree[node] += 1
+            dependents[dep].append(node)
+    ready = deque(node for node in graph if indegree[node] == 0)
+    order = []
+    while ready:
+        node = ready.popleft()
+        order.append(node)
+        for nxt in dependents[node]:
+            indegree[nxt] -= 1
+            if indegree[nxt] == 0:
+                ready.append(nxt)
+    if len(order) != len(graph):
+        raise ValueError("cycle detected")
+    return order
+    # /*</implement>*/
+""", "Kahn 算法：入度是每个节点的依赖数量，初始入度为 0 的节点按插入顺序进入 deque，保证同层稳定。若处理完的节点数少于节点总数说明存在环。未知依赖必须在计数前校验。"));
+        linkedHashMap.put("python-chal-nested", new ExerciseMaterial("practice.py", """
+def flatten(data, prefix=""):
+    # /*<implement>*/
+    flattened = {}
+    if not isinstance(data, dict):
+        return {prefix: data} if prefix else {}
+    for key, value in data.items():
+        path = f"{prefix}.{key}" if prefix else str(key)
+        if isinstance(value, dict):
+            if value:
+                flattened.update(flatten(value, path))
+        else:
+            flattened[path] = value
+    return flattened
+    # /*</implement>*/
+
+
+def get_path(data, path, default=None):
+    # /*<implement>*/
+    if not path:
+        return data
+    current = data
+    for part in path.split("."):
+        if not isinstance(current, dict) or part not in current:
+            return default
+        current = current[part]
+    return current
+    # /*</implement>*/
+""", "flatten 递归处理嵌套 dict，空 dict 直接跳过（不产生条目），非 dict 叶子写入结果。get_path 逐层 split 下钻，任何一层缺失或不是 dict 就返回 default，路径为空返回整个 data。"));
+        linkedHashMap.put("python-chal-token", new ExerciseMaterial("practice.py", """
+import time
+
+
+class TokenBucket:
+    def __init__(self, capacity, refill_rate, time_func=None):
+        # /*<implement>*/
+        if capacity <= 0 or refill_rate <= 0:
+            raise ValueError("capacity and refill_rate must be positive")
+        self.capacity = capacity
+        self.refill_rate = refill_rate
+        self.time_func = time_func or time.monotonic
+        self.tokens = float(capacity)
+        self.last = self.time_func()
+        # /*</implement>*/
+
+    def _refill(self):
+        # /*<implement>*/
+        now = self.time_func()
+        elapsed = max(0.0, now - self.last)
+        self.tokens = min(float(self.capacity), self.tokens + elapsed * self.refill_rate)
+        self.last = now
+        # /*</implement>*/
+
+    def try_acquire(self, tokens=1):
+        # /*<implement>*/
+        if not isinstance(tokens, int) or isinstance(tokens, bool) or tokens <= 0:
+            raise ValueError("tokens must be a positive int")
+        self._refill()
+        if self.tokens >= tokens:
+            self.tokens -= tokens
+            return True
+        return False
+        # /*</implement>*/
+""", "令牌桶按时间线性补充令牌，上限为 capacity。`_refill` 用注入的 time_func 计算经过时间，避免时间倒退时出现负补充（max(0.0, ...)）。被拒绝的请求不扣令牌。"));
         return Map.copyOf(linkedHashMap);
     }
 }

@@ -30,6 +30,309 @@ public final class GoMaterials {
         GoMaterials.add(linkedHashMap, "goroutines", "package main\nimport(\"fmt\";\"sync\")\ntype Job struct{Index,Value int}\ntype Result struct{Index,Value int}\nfunc Process(values []int,workers int)([]Result,error){/*<implement>*/\n    if workers<=0{return nil,fmt.Errorf(\"invalid worker count\")}\n    jobs:=make(chan Job);results:=make(chan Result)\n    var group sync.WaitGroup\n    for i:=0;i<workers;i++{group.Add(1);go func(){defer group.Done();for job:=range jobs{results<-Result{job.Index,job.Value*2}}}()}\n    go func(){defer close(jobs);for i,value:=range values{jobs<-Job{i,value}}}()\n    go func(){group.Wait();close(results)}()\n    output:=make([]Result,len(values))\n    for result:=range results{output[result.Index]=result}\n    return output,nil\n/*</implement>*/}\nfunc main(){out,err:=Process([]int{1,2,3},2);if err!=nil||len(out)!=3||out[2].Value!=6{panic(\"worker pool\")}}\n", "\u4ec5\u56fa\u5b9a workers \u4e2a\u5904\u7406\u534f\u7a0b\uff0c\u751f\u4ea7\u8005\u5173 jobs\uff0c\u7b49\u5f85\u6240\u6709\u6d88\u8d39\u8005\u540e\u5173\u95ed results\uff1b\u4e3b\u534f\u7a0b\u6301\u7eed\u6536\u96c6\u9632\u6b7b\u9501\u3002\u5047\u8bbe\u8f93\u5165\u503c*2\u4e0d\u6ea2\u51fa\uff0c\u4e1a\u52a1\u5e94\u53e6\u52a0\u6ea2\u51fa\u68c0\u6d4b\uff1b\u5b9e\u9645\u6700\u5927\u5e76\u53d1\u8fd8\u9700\u4eea\u8868\u5316\u6d4b\u8bd5\u3002");
         GoMaterials.add(linkedHashMap, "context", "package main\nimport(\"context\";\"sync\";\"time\";\"fmt\")\ntype Query func(context.Context)(string,error)\ntype Result struct{Value string;Err error}\nfunc All(ctx context.Context,queries []Query)[]Result{/*<implement>*/\n    results:=make([]Result,len(queries))\n    var group sync.WaitGroup\n    for i,query:=range queries{group.Add(1);go func(index int,q Query){defer group.Done();value,err:=q(ctx);results[index]=Result{value,err}}(i,query)}\n    group.Wait();return results\n/*</implement>*/}\nfunc Slow(ctx context.Context)(string,error){/*<implement>*/\n    timer:=time.NewTimer(time.Second);defer timer.Stop()\n    select{case <-ctx.Done():return \"\",ctx.Err();case <-timer.C:return \"ok\",nil}\n/*</implement>*/}\nfunc main(){ctx,cancel:=context.WithTimeout(context.Background(),time.Millisecond);defer cancel();results:=All(ctx,[]Query{Slow,Slow});for _,r:=range results{if r.Err==nil{panic(fmt.Sprint(results))}}}\n", "\u6bcf\u4e2a goroutine \u5199\u72ec\u7acb\u7d22\u5f15\uff0cWait \u540e\u8bfb\u53d6\uff1b\u6240\u6709\u67e5\u8be2\u5fc5\u987b\u534f\u4f5c\u54cd\u5e94 context\uff0c\u65e0\u6cd5\u5f3a\u6740\u5ffd\u89c6\u53d6\u6d88\u7684\u51fd\u6570\u3002\u5931\u8d25\u6309\u8f93\u5165\u987a\u5e8f\u6c47\u603b\u4e0d\u77ed\u8def\uff1b\u6709\u9650\u6765\u6e90\u9002\u7528\uff0c\u66f4\u591a\u6765\u6e90\u9700\u589e\u52a0\u5e76\u53d1\u4e0a\u9650\u3002go test -race \u5e94\u7531\u6d4b\u8bd5\u6587\u4ef6\u8c03\u7528 All \u9a8c\u8bc1\u3002");
         GoMaterials.add(linkedHashMap, "http", "package main\nimport(\"net/http\";\"net/http/httptest\";\"time\";\"io\";\"fmt\")\nfunc Fetch(client *http.Client,url string)(body string,err error){/*<implement>*/\n    response,err:=client.Get(url);if err!=nil{return \"\",err}\n    defer func(){if e:=response.Body.Close();e!=nil&&err==nil{err=e}}()\n    if response.StatusCode<200||response.StatusCode>=300{return \"\",fmt.Errorf(\"HTTP %d\",response.StatusCode)}\n    data,err:=io.ReadAll(io.LimitReader(response.Body,65537));if err!=nil{return \"\",err}\n    if len(data)>65536{return \"\",fmt.Errorf(\"response too large\")}\n    return string(data),nil\n/*</implement>*/}\nfunc main(){\n    server:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){if r.URL.Path==\"/bad\"{http.Error(w,\"bad\",500);return};if r.URL.Path==\"/slow\"{time.Sleep(100*time.Millisecond)};fmt.Fprint(w,\"ok\")}));defer server.Close()\n    client:=&http.Client{Timeout:20*time.Millisecond}\n    if text,err:=Fetch(client,server.URL);err!=nil||text!=\"ok\"{panic(\"success\")}\n    if _,err:=Fetch(client,server.URL+\"/bad\");err==nil{panic(\"status\")}\n    if _,err:=Fetch(client,server.URL+\"/slow\");err==nil{panic(\"timeout\")}\n}\n", "\u603b\u8d85\u65f6\u7531 http.Client.Timeout \u63a7\u5236\uff0c\u6210\u529f\u548c\u72b6\u6001\u5931\u8d25\u5747 defer \u5173\u95ed\u54cd\u5e94\u4f53\uff0c\u9650\u5b9a\u8bfb\u53d6\u4e0a\u9650\u3002\u79bb\u7ebf httptest \u8986\u76d6\u6b63\u5e38/500/\u5ef6\u8fdf\uff1b\u6d4b\u8bd5\u8d85\u65f6\u7559\u8db3\u88d5\u91cf\u4ee5\u907f\u514d\u6162\u673a\u5668\u8bef\u5224\u6b63\u5e38\u8bf7\u6c42\u3002");
+        linkedHashMap.put("go-adv-parse", new ExerciseMaterial("main.go", """
+func CompareVersion(a, b string) (int, error) {
+    pa, err := parseVersion(a)
+    if err != nil {
+        return 0, err
+    }
+    pb, err := parseVersion(b)
+    if err != nil {
+        return 0, err
+    }
+    /*<implement>*/
+    for i := 0; i < 3; i++ {
+        if pa[i] != pb[i] {
+            if pa[i] > pb[i] {
+                return 1, nil
+            }
+            return -1, nil
+        }
+    }
+    return 0, nil
+    /*</implement>*/
+}
+
+func parseVersion(s string) ([3]int, error) {
+    var out [3]int
+    if s == "" {
+        return out, errors.New("empty version")
+    }
+    parts := strings.Split(s, ".")
+    if len(parts) > 3 {
+        return out, errors.New("too many parts: " + s)
+    }
+    for i, part := range parts {
+        if part == "" || len(part) > 1 && part[0] == '0' {
+            return out, errors.New("invalid part: " + part)
+        }
+        n, err := strconv.Atoi(part)
+        if err != nil || n < 0 {
+            return out, errors.New("invalid part: " + part)
+        }
+        out[i] = n
+    }
+    return out, nil
+}
+""", "先把版本号解析成固定长度 [3]int（缺省段为 0），再逐段比较。解析时拒绝空段、超过 3 段和前导零，`strconv.Atoi` 的错误直接转成带上下文的 error。"));
+        linkedHashMap.put("go-adv-queue", new ExerciseMaterial("main.go", """
+type Queue struct {
+    mu       sync.Mutex
+    cond     *sync.Cond
+    items    []int
+    capacity int
+    closed   bool
+}
+
+func NewQueue(capacity int) (*Queue, error) {
+    if capacity <= 0 {
+        return nil, errors.New("capacity must be positive")
+    }
+    q := &Queue{capacity: capacity}
+    q.cond = sync.NewCond(&q.mu)
+    return q, nil
+}
+
+func (q *Queue) Enqueue(v int) error {
+    /*<implement>*/
+    q.mu.Lock()
+    defer q.mu.Unlock()
+    for len(q.items) >= q.capacity && !q.closed {
+        q.cond.Wait()
+    }
+    if q.closed {
+        return errors.New("closed")
+    }
+    q.items = append(q.items, v)
+    q.cond.Broadcast()
+    return nil
+    /*</implement>*/
+}
+
+func (q *Queue) Close() {
+    /*<implement>*/
+    q.mu.Lock()
+    q.closed = true
+    q.cond.Broadcast()
+    q.mu.Unlock()
+    /*</implement>*/
+}
+
+func (q *Queue) Drain() []int {
+    /*<implement>*/
+    q.mu.Lock()
+    defer q.mu.Unlock()
+    out := append([]int(nil), q.items...)
+    q.items = q.items[:0]
+    q.cond.Broadcast()
+    return out
+    /*</implement>*/
+}
+""", "Enqueue 在满时通过 cond.Wait 阻塞，Drain 与 Close 都会 Broadcast 唤醒等待者；closed 标志必须在锁内读写，并在醒来后重新检查（spurious wakeup）。Drain 复制切片后清空原切片，返回给调用者的是独立副本。"));
+        linkedHashMap.put("go-chal-matrix", new ExerciseMaterial("main.go", """
+func Rotate(matrix [][]int) [][]int {
+    /*<implement>*/
+    n := len(matrix)
+    if n == 0 {
+        return nil
+    }
+    for _, row := range matrix {
+        if len(row) != n {
+            return nil
+        }
+    }
+    result := make([][]int, n)
+    for i := range result {
+        result[i] = make([]int, n)
+        for j := 0; j < n; j++ {
+            result[i][j] = matrix[n-1-j][i]
+        }
+    }
+    return result
+    /*</implement>*/
+}
+
+func Spiral(matrix [][]int) []int {
+    /*<implement>*/
+    if len(matrix) == 0 {
+        return nil
+    }
+    rows, cols := len(matrix), len(matrix[0])
+    for _, row := range matrix {
+        if len(row) != cols {
+            return nil
+        }
+    }
+    out := make([]int, 0, rows*cols)
+    top, bottom, left, right := 0, rows-1, 0, cols-1
+    for top <= bottom && left <= right {
+        for c := left; c <= right; c++ {
+            out = append(out, matrix[top][c])
+        }
+        top++
+        for r := top; r <= bottom; r++ {
+            out = append(out, matrix[r][right])
+        }
+        right--
+        if top <= bottom {
+            for c := right; c >= left; c-- {
+                out = append(out, matrix[bottom][c])
+            }
+            bottom--
+        }
+        if left <= right {
+            for r := bottom; r >= top; r-- {
+                out = append(out, matrix[r][left])
+            }
+            left++
+        }
+    }
+    return out
+    /*</implement>*/
+}
+""", "旋转矩阵满足坐标映射 `result[i][j] = matrix[n-1-j][i]`，返回新矩阵避免副作用。螺旋遍历用四个边界变量收缩，每走完一行/列都要检查边界是否交叉，否则单行或单列矩阵会重复访问。"));
+        linkedHashMap.put("go-chal-merge", new ExerciseMaterial("main.go", """
+func MergeIntervals(intervals [][2]int) [][2]int {
+    /*<implement>*/
+    copyIn := make([][2]int, len(intervals))
+    copy(copyIn, intervals)
+    for _, iv := range copyIn {
+        if iv[1] < iv[0] {
+            return nil
+        }
+    }
+    sort.Slice(copyIn, func(i, j int) bool { return copyIn[i][0] < copyIn[j][0] })
+    merged := make([][2]int, 0, len(copyIn))
+    for _, iv := range copyIn {
+        if len(merged) > 0 && iv[0] <= merged[len(merged)-1][1]+1 {
+            if iv[1] > merged[len(merged)-1][1] {
+                merged[len(merged)-1][1] = iv[1]
+            }
+        } else {
+            merged = append(merged, iv)
+        }
+    }
+    return merged
+    /*</implement>*/
+}
+
+func TotalCoverage(merged [][2]int) int {
+    total := 0
+    for _, iv := range merged {
+        total += iv[1] - iv[0] + 1
+    }
+    return total
+}
+""", "复制输入后用 `sort.Slice` 按起点排序；合并条件 `iv[0] <= last[1]+1` 覆盖相邻闭区间。`TotalCoverage` 对闭区间使用 `end-start+1`。返回的合并结果是从输入复制出的元素，不会影响原切片内容。"));
+        linkedHashMap.put("go-chal-ring", new ExerciseMaterial("main.go", """
+type Ring[T any] struct {
+    buf   []T
+    head  int
+    size  int
+}
+
+func NewRing[T any](capacity int) (*Ring[T], error) {
+    if capacity <= 0 {
+        return nil, errors.New("capacity must be positive")
+    }
+    return &Ring[T]{buf: make([]T, capacity)}, nil
+}
+
+func (r *Ring[T]) Push(v T) error {
+    /*<implement>*/
+    if r.size == len(r.buf) {
+        return errors.New("ring is full")
+    }
+    r.buf[(r.head+r.size)%len(r.buf)] = v
+    r.size++
+    return nil
+    /*</implement>*/
+}
+
+func (r *Ring[T]) Pop() (T, bool) {
+    var zero T
+    if r.size == 0 {
+        return zero, false
+    }
+    v := r.buf[r.head]
+    r.buf[r.head] = zero
+    r.head = (r.head + 1) % len(r.buf)
+    r.size--
+    return v, true
+}
+
+func (r *Ring[T]) Len() int { return r.size }
+
+func (r *Ring[T]) Clear() {
+    var zero T
+    for i := range r.buf {
+        r.buf[i] = zero
+    }
+    r.head = 0
+    r.size = 0
+}
+""", "环形缓冲区用 `head` 与 `size` 两个整数描述队列，写入下标为 `(head+size)%len(buf)`，Pop 后 head 前移并把旧位置清零避免持有对象引用。泛型方法使用类型参数 T，错误通过 error 返回而不是 panic。"));
+        linkedHashMap.put("go-chal-lru", new ExerciseMaterial("main.go", """
+type lruEntry[K comparable, V any] struct {
+    key   K
+    value V
+}
+
+type LRU[K comparable, V any] struct {
+    mu       sync.Mutex
+    capacity int
+    items    map[K]*list.Element
+    order    *list.List
+}
+
+func NewLRU[K comparable, V any](capacity int) (*LRU[K, V], error) {
+    if capacity <= 0 {
+        return nil, errors.New("capacity must be positive")
+    }
+    return &LRU[K, V]{capacity: capacity, items: map[K]*list.Element{}, order: list.New()}, nil
+}
+
+func (c *LRU[K, V]) Get(key K) (V, bool) {
+    /*<implement>*/
+    c.mu.Lock()
+    defer c.mu.Unlock()
+    var zero V
+    el, ok := c.items[key]
+    if !ok {
+        return zero, false
+    }
+    c.order.MoveToFront(el)
+    return el.Value.(*lruEntry[K, V]).value, true
+    /*</implement>*/
+}
+
+func (c *LRU[K, V]) Put(key K, value V) {
+    c.mu.Lock()
+    defer c.mu.Unlock()
+    if el, ok := c.items[key]; ok {
+        e := el.Value.(*lruEntry[K, V])
+        e.value = value
+        c.order.MoveToFront(el)
+        return
+    }
+    if c.order.Len() >= c.capacity {
+        oldest := c.order.Back()
+        if oldest != nil {
+            entry := oldest.Value.(*lruEntry[K, V])
+            delete(c.items, entry.key)
+            c.order.Remove(oldest)
+        }
+    }
+    el := c.order.PushFront(&lruEntry[K, V]{key: key, value: value})
+    c.items[key] = el
+}
+
+func (c *LRU[K, V]) Len() int {
+    c.mu.Lock()
+    defer c.mu.Unlock()
+    return c.order.Len()
+}
+""", "map 记录 key 到链表节点的索引，链表头部是最近使用、尾部是最久未使用。Get 命中时 RemoveAndMoveToFront，Put 先处理已存在 key 的更新，未命中时若达到容量删除尾部节点。锁保护所有对 map 和链表的访问。"));
         return Map.copyOf(linkedHashMap);
     }
 }

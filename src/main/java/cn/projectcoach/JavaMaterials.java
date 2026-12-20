@@ -295,6 +295,470 @@ public final class Practice {
     }
 }
 """, "分词只认 [a-z0-9]+ 并统一小写，中文与标点作为分隔符不计入词频。排序为次数降序、同次数按 id 升序，保证结果稳定。实现每次重建计数，未预建倒排索引。"));
+        linkedHashMap.put("java-adv-rate-limiter", new ExerciseMaterial("Practice.java", """
+import java.util.*; import java.util.concurrent.*; import java.util.function.*; import java.math.*; import java.util.regex.*; import java.io.*; import java.nio.file.*;
+public class Practice {
+    private final int limit;
+    private final long windowMillis;
+    private final LongSupplier clock;
+    private final java.util.ArrayDeque<Long> accepted = new java.util.ArrayDeque<>();
+
+    public Practice(int limit, long windowMillis, LongSupplier clock) {
+        /*<implement>*/
+        if (limit <= 0 || windowMillis <= 0) {
+            throw new IllegalArgumentException("limit and windowMillis must be positive");
+        }
+        this.limit = limit;
+        this.windowMillis = windowMillis;
+        this.clock = clock;
+        /*</implement>*/
+    }
+
+    public boolean tryAcquire(long timestamp) {
+        /*<implement>*/
+        synchronized (accepted) {
+            while (!accepted.isEmpty() && accepted.peekFirst() <= timestamp - windowMillis) {
+                accepted.pollFirst();
+            }
+            if (accepted.size() >= limit) {
+                return false;
+            }
+            accepted.addLast(timestamp);
+            return true;
+        }
+        /*</implement>*/
+    }
+
+    public int available(long timestamp) {
+        /*<implement>*/
+        synchronized (accepted) {
+            while (!accepted.isEmpty() && accepted.peekFirst() <= timestamp - windowMillis) {
+                accepted.pollFirst();
+            }
+            return limit - accepted.size();
+        }
+        /*</implement>*/
+    }
+
+    public boolean tryAcquire() {
+        /*<implement>*/
+        return tryAcquire(clock.getAsLong());
+        /*</implement>*/
+    }
+}
+""", "滑动窗口直接保存每个通过请求的时间戳，窗口边界用 `<= timestamp - windowMillis` 判定（右开左闭），因此正好等于窗口长度的旧请求会被淘汰。所有读取和修改都在同一把锁内完成，保证并发上限。`available` 会顺带清理过期记录，使内存随窗口规模有界。注意：被拒绝的请求不进入队列，否则会误占配额。"));
+        linkedHashMap.put("java-adv-lru-cache", new ExerciseMaterial("Practice.java", """
+import java.util.*; import java.util.concurrent.*; import java.util.function.*; import java.math.*; import java.util.regex.*; import java.io.*; import java.nio.file.*;
+public class Practice<K, V> {
+    private final int capacity;
+    private final java.util.LinkedHashMap<K, V> map;
+
+    public Practice(int capacity) {
+        /*<implement>*/
+        if (capacity <= 0) {
+            throw new IllegalArgumentException("capacity must be positive");
+        }
+        this.capacity = capacity;
+        this.map = new java.util.LinkedHashMap<>(16, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(java.util.Map.Entry<K, V> eldest) {
+                return size() > Practice.this.capacity;
+            }
+        };
+        /*</implement>*/
+    }
+
+    public synchronized Optional<V> get(K key) {
+        /*<implement>*/
+        return Optional.ofNullable(map.get(key));
+        /*</implement>*/
+    }
+
+    public synchronized void put(K key, V value) {
+        /*<implement>*/
+        java.util.Objects.requireNonNull(key, "key");
+        java.util.Objects.requireNonNull(value, "value");
+        map.put(key, value);
+        /*</implement>*/
+    }
+
+    public synchronized java.util.List<K> snapshotKeys() {
+        /*<implement>*/
+        return new java.util.ArrayList<>(map.keySet()).reversed();
+        /*</implement>*/
+    }
+
+    public synchronized int size() {
+        /*<implement>*/
+        return map.size();
+        /*</implement>*/
+    }
+}
+""", "使用 `accessOrder=true` 的 LinkedHashMap：get/put 会把条目移动到链表尾部，最久未使用的是头部，`removeEldestEntry` 返回 true 时自动删除头部。所有 public 方法加 `synchronized` 保证复合操作原子。`snapshotKeys` 通过 `new ArrayList<>(keySet())` 复制后反转，使最近使用的 key 排在最前。注意 `get` 本身会改写访问顺序，所以也必须在锁内执行。"));
+        linkedHashMap.put("java-adv-job-scheduler", new ExerciseMaterial("Practice.java", """
+import java.util.*; import java.util.concurrent.*; import java.util.function.*; import java.math.*; import java.util.regex.*; import java.io.*; import java.nio.file.*;
+public class Practice {
+    public record Task(String id, java.util.List<String> dependsOn) {
+        /*<implement>*/
+        public Task {
+            if (id == null || id.isBlank()) {
+                throw new IllegalArgumentException("task id required");
+            }
+            dependsOn = dependsOn == null ? java.util.List.of() : java.util.List.copyOf(dependsOn);
+        }
+        /*</implement>*/
+    }
+
+    private final java.util.List<String> order;
+
+    public Practice(java.util.List<Task> tasks) {
+        /*<implement>*/
+        if (tasks == null) {
+            throw new IllegalArgumentException("tasks is null");
+        }
+        java.util.Map<String, Integer> index = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < tasks.size(); i++) {
+            String id = tasks.get(i).id();
+            if (index.put(id, i) != null) {
+                throw new IllegalArgumentException("duplicate task " + id);
+            }
+        }
+        java.util.Map<String, java.util.List<String>> dependents = new java.util.LinkedHashMap<>();
+        int[] indegree = new int[tasks.size()];
+        for (Task task : tasks) {
+            indegree[index.get(task.id())] = task.dependsOn().size();
+            for (String dep : task.dependsOn()) {
+                if (!index.containsKey(dep)) {
+                    throw new IllegalArgumentException("unknown dependency " + dep);
+                }
+                dependents.computeIfAbsent(dep, k -> new java.util.ArrayList<>()).add(task.id());
+            }
+        }
+        java.util.ArrayDeque<String> ready = new java.util.ArrayDeque<>();
+        for (Task task : tasks) {
+            if (indegree[index.get(task.id())] == 0) {
+                ready.add(task.id());
+            }
+        }
+        java.util.List<String> result = new java.util.ArrayList<>();
+        while (!ready.isEmpty()) {
+            String id = ready.poll();
+            result.add(id);
+            for (String next : dependents.getOrDefault(id, java.util.List.of())) {
+                int k = index.get(next);
+                if (--indegree[k] == 0) {
+                    ready.add(next);
+                }
+            }
+        }
+        if (result.size() != tasks.size()) {
+            throw new IllegalArgumentException("cycle detected");
+        }
+        this.order = java.util.List.copyOf(result);
+        /*</implement>*/
+    }
+
+    public java.util.List<String> order() {
+        /*<implement>*/
+        return order;
+        /*</implement>*/
+    }
+}
+""", "Kahn 算法：先统计每个任务的入度（在本题里是依赖数量），把入度为 0 的任务按输入顺序放入队列；每出队一个任务就把它的后继入度减一，减到 0 时入队。因为队列先进先出且初始入队按输入顺序，同层任务保持输入顺序。最终结果数量小于任务数说明有环。构造时同时校验重复 id 与未知依赖，避免后续 NPE。"));
+        linkedHashMap.put("java-adv-nested-parse", new ExerciseMaterial("Practice.java", """
+import java.util.*; import java.util.concurrent.*; import java.util.function.*; import java.math.*; import java.util.regex.*; import java.io.*; import java.nio.file.*;
+public class Practice {
+    private int pos;
+
+    public Object parse(String text) {
+        /*<implement>*/
+        if (text == null) {
+            throw new NullPointerException("text");
+        }
+        this.pos = 0;
+        Object value = parseValue(text);
+        skipWhitespace(text);
+        if (pos != text.length()) {
+            throw new IllegalArgumentException("Trailing content at " + pos);
+        }
+        return value;
+        /*</implement>*/
+    }
+
+    private Object parseValue(String text) {
+        /*<implement>*/
+        skipWhitespace(text);
+        if (pos >= text.length()) {
+            throw new IllegalArgumentException("Unexpected end");
+        }
+        char c = text.charAt(pos);
+        return switch (c) {
+            case '{' -> parseObject(text);
+            case '[' -> parseArray(text);
+            case '"' -> parseString(text);
+            case 't' -> literal(text, "true", Boolean.TRUE);
+            case 'f' -> literal(text, "false", Boolean.FALSE);
+            case 'n' -> literal(text, "null", null);
+            default -> parseNumber(text);
+        };
+    }
+
+    private java.util.List<Object> parseArray(String text) {
+        pos++;
+        java.util.List<Object> list = new java.util.ArrayList<>();
+        skipWhitespace(text);
+        if (peek(text) == ']') {
+            pos++;
+            return list;
+        }
+        while (true) {
+            list.add(parseValue(text));
+            skipWhitespace(text);
+            char c = next(text);
+            if (c == ']') {
+                return list;
+            }
+            if (c != ',') {
+                throw new IllegalArgumentException("Expected , or ] at " + pos);
+            }
+        }
+    }
+
+    private java.util.Map<String, Object> parseObject(String text) {
+        pos++;
+        java.util.Map<String, Object> map = new java.util.LinkedHashMap<>();
+        skipWhitespace(text);
+        if (peek(text) == '}') {
+            pos++;
+            return map;
+        }
+        while (true) {
+            skipWhitespace(text);
+            if (peek(text) != '"') {
+                throw new IllegalArgumentException("Expected key at " + pos);
+            }
+            String key = parseString(text);
+            skipWhitespace(text);
+            if (next(text) != ':') {
+                throw new IllegalArgumentException("Expected : at " + pos);
+            }
+            map.put(key, parseValue(text));
+            skipWhitespace(text);
+            char c = next(text);
+            if (c == '}') {
+                return map;
+            }
+            if (c != ',') {
+                throw new IllegalArgumentException("Expected , or } at " + pos);
+        /*</implement>*/
+            }
+        }
+    }
+
+    private String parseString(String text) {
+        /*<implement>*/
+        pos++;
+        StringBuilder sb = new StringBuilder();
+        while (pos < text.length()) {
+            char c = text.charAt(pos++);
+            if (c == '"') {
+                return sb.toString();
+            }
+            if (c == '\\\\') {
+                if (pos >= text.length()) {
+                    throw new IllegalArgumentException("Bad escape");
+                }
+                char esc = text.charAt(pos++);
+                switch (esc) {
+                    case '"' -> sb.append('"');
+                    case '\\\\' -> sb.append('\\\\');
+                    case '/' -> sb.append('/');
+                    case 'n' -> sb.append('\\n');
+                    case 't' -> sb.append('\\t');
+                    default -> throw new IllegalArgumentException("Bad escape \\\\" + esc);
+                }
+            } else {
+                sb.append(c);
+            }
+        }
+        throw new IllegalArgumentException("Unterminated string");
+        /*</implement>*/
+    }
+
+    private Object literal(String text, String word, Object value) {
+        /*<implement>*/
+        if (!text.startsWith(word, pos)) {
+            throw new IllegalArgumentException("Bad literal at " + pos);
+        }
+        pos += word.length();
+        return value;
+        /*</implement>*/
+    }
+
+    private Number parseNumber(String text) {
+        /*<implement>*/
+        int start = pos;
+        if (pos < text.length() && text.charAt(pos) == '-') {
+            pos++;
+        }
+        while (pos < text.length() && Character.isDigit(text.charAt(pos))) {
+            pos++;
+        }
+        boolean decimal = false;
+        if (pos < text.length() && text.charAt(pos) == '.') {
+            decimal = true;
+            pos++;
+            while (pos < text.length() && Character.isDigit(text.charAt(pos))) {
+                pos++;
+            }
+        }
+        if (pos < text.length() && (text.charAt(pos) == 'e' || text.charAt(pos) == 'E')) {
+            decimal = true;
+            pos++;
+            if (pos < text.length() && (text.charAt(pos) == '+' || text.charAt(pos) == '-')) {
+                pos++;
+            }
+            while (pos < text.length() && Character.isDigit(text.charAt(pos))) {
+                pos++;
+            }
+        }
+        if (start == pos) {
+            throw new IllegalArgumentException("Expected value at " + start);
+        }
+        String number = text.substring(start, pos);
+        if (!decimal) {
+            try {
+                return Long.parseLong(number);
+            } catch (NumberFormatException ignored) {
+                // 超出 long 范围时退回 double
+            }
+        }
+        try {
+            return decimal ? Double.parseDouble(number) : Long.parseLong(number);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Bad number " + number, e);
+        }
+        /*</implement>*/
+    }
+
+    private void skipWhitespace(String text) {
+        /*<implement>*/
+        while (pos < text.length() && Character.isWhitespace(text.charAt(pos))) {
+            pos++;
+        }
+        /*</implement>*/
+    }
+
+    private char peek(String text) {
+        /*<implement>*/
+        return pos < text.length() ? text.charAt(pos) : '\\0';
+        /*</implement>*/
+    }
+
+    private char next(String text) {
+        /*<implement>*/
+        if (pos >= text.length()) {
+            throw new IllegalArgumentException("Unexpected end");
+        }
+        return text.charAt(pos++);
+        /*</implement>*/
+    }
+}
+""", "手写递归下降解析器：`parseValue` 根据首字符分派到数组、对象、字符串、字面量和数字；游标 `pos` 共享在实例字段中（也可作为参数传递以避免实例状态）。每解析完一个值后 `parse` 检查游标到达末尾，拒绝 `1 2` 之类的尾随内容。字符串转义只接受题面列出的字符。对象键用 LinkedHashMap 保留插入顺序。空数组/对象在 peek 到 `]`/`}` 时直接返回。"));
+        linkedHashMap.put("java-adv-text-split", new ExerciseMaterial("Practice.java", """
+import java.util.*; import java.util.concurrent.*; import java.util.function.*; import java.math.*; import java.util.regex.*; import java.io.*; import java.nio.file.*;
+public class Practice {
+    public String[] splitFields(String line, char delimiter) {
+        /*<implement>*/
+            if (line == null) {
+                throw new NullPointerException("line");
+            }
+            java.util.List<String> fields = new java.util.ArrayList<>();
+            StringBuilder current = new StringBuilder();
+            boolean inQuotes = false;
+            boolean fieldStart = true;
+            boolean quotedField = false;
+            for (int i = 0; i < line.length(); i++) {
+                char c = line.charAt(i);
+                if (inQuotes) {
+                    if (c == '"') {
+                        if (i + 1 < line.length() && line.charAt(i + 1) == '"') {
+                            current.append('"');
+                            i++;
+                        } else {
+                            inQuotes = false;
+                        }
+                    } else {
+                        current.append(c);
+                    }
+                } else if (c == '"' && fieldStart) {
+                    inQuotes = true;
+                    quotedField = true;
+                    fieldStart = false;
+                } else if (c == delimiter) {
+                    fields.add(current.toString());
+                    current.setLength(0);
+                    fieldStart = true;
+                    quotedField = false;
+                } else {
+                    fieldStart = false;
+                    current.append(c);
+                }
+            }
+            if (inQuotes) {
+                throw new IllegalArgumentException("Unterminated quote");
+            }
+            fields.add(current.toString());
+        return fields.toArray(new String[0]);
+        /*</implement>*/
+    }
+}
+""", "状态机只区分「引号内」和「引号外」两种状态，字段起始位置决定 `\"` 是开启引号还是普通字符。连续两个双引号只在引号内视为转义；结束引号后若还有字符，按普通字符拼接到当前字段（宽松处理）。最后必须在扫描结束后检查未闭合的引号并抛异常。"));
+        linkedHashMap.put("java-adv-merge-intervals", new ExerciseMaterial("Practice.java", """
+import java.util.*; import java.util.concurrent.*; import java.util.function.*; import java.math.*; import java.util.regex.*; import java.io.*; import java.nio.file.*;
+public class Practice {
+    public int[][] mergeIntervals(int[][] intervals) {
+        /*<implement>*/
+        if (intervals == null) {
+            throw new IllegalArgumentException("intervals");
+        }
+        int[][] copy = new int[intervals.length][];
+        for (int i = 0; i < intervals.length; i++) {
+            int[] iv = intervals[i];
+            if (iv == null || iv.length != 2 || iv[0] > iv[1]) {
+                throw new IllegalArgumentException("bad interval");
+            }
+            copy[i] = new int[]{iv[0], iv[1]};
+        }
+        Arrays.sort(copy, (a, b) -> Integer.compare(a[0], b[0]));
+        java.util.List<int[]> merged = new java.util.ArrayList<>();
+        for (int[] iv : copy) {
+            if (merged.isEmpty() || (long) iv[0] > (long) merged.get(merged.size() - 1)[1] + 1) {
+                merged.add(iv);
+            } else {
+                int[] last = merged.get(merged.size() - 1);
+                last[1] = Math.max(last[1], iv[1]);
+            }
+        }
+        return merged.toArray(new int[0][]);
+    }
+
+    public int gapCount(int[][] merged) {
+        int gaps = 0;
+        for (int i = 1; i < merged.length; i++) {
+            if ((long) merged[i][0] > (long) merged[i - 1][1] + 1) {
+                gaps++;
+            }
+        }
+        return gaps;
+        /*</implement>*/
+    }
+}
+""", "先复制输入（避免排序副作用），校验每个区间长度为 2 且左端点不大于右端点，再按起点排序。合并时因为闭区间且相邻算连续（`interval[0] <= last[1] + 1`），所以 [1,2] 与 [3,4] 合并为 [1,4]。注意 `last[1] + 1` 在极端值下可能溢出，生产代码应使用 long 比较。"));
+
+
+
+
         return Map.copyOf(linkedHashMap);
     }
 }

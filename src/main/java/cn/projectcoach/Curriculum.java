@@ -70,6 +70,7 @@ public final class Curriculum {
 
     public static Curriculum builtin() {
         ArrayList<Entry> arrayList = new ArrayList<Entry>(FoundationExercises.entries());
+        arrayList.addAll(AdvancedChallengeExercises.entries());
         arrayList.addAll(AdvancedExercises.entries());
         arrayList.addAll(SpringAllExercises.entries());
         arrayList.addAll(LanguageExercises.entries());

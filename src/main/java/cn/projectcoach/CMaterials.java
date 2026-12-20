@@ -28,6 +28,526 @@ public final class CMaterials {
         CMaterials.add(linkedHashMap, "c-files", "#include <stdio.h>\n#include <string.h>\n#include <assert.h>\ntypedef struct{char name[64];char phone[32];} Contact;\n/* \u5355\u884cname|phone\uff0c\u4e0d\u652f\u6301\u5b57\u6bb5\u5185\u6362\u884c\u6216\u7ad6\u7ebf\u3002\u8fd4\u56de0\u6210\u529f1\u683c\u5f0f2IO\u3002 */\nint save(const char *path,const Contact *contact) {/*<implement>*/\n    if(!path||!contact)return 1;\n    if(!memchr(contact->name,0,sizeof contact->name)||!memchr(contact->phone,0,sizeof contact->phone))return 1;\n    if(!contact->name[0]||!contact->phone[0]||strpbrk(contact->name,\"|\\r\\n\")||strpbrk(contact->phone,\"|\\r\\n\"))return 1;\n    FILE *file=fopen(path,\"w\");if(!file)return 2;\n    int result=fprintf(file,\"%s|%s\\n\",contact->name,contact->phone)<0?2:0;\n    if(fclose(file)!=0)result=2;return result;\n/*</implement>*/}\nint load(const char *path,Contact *out) {/*<implement>*/\n    if(!path||!out)return 1;\n    FILE *file=fopen(path,\"r\");if(!file)return 2;\n    char line[128];int result=0;Contact temp={0};\n    if(!fgets(line,sizeof line,file))result=ferror(file)?2:1;\n    else {\n        char *newline=strchr(line,'\\n');if(newline)*newline=0;\n        char *separator=strchr(line,'|');\n        if(!separator || strchr(separator+1,'|'))result=1;\n        else {*separator=0;size_t a=strlen(line),b=strlen(separator+1);if(!a||a>=sizeof temp.name||!b||b>=sizeof temp.phone)result=1;else {memcpy(temp.name,line,a+1);memcpy(temp.phone,separator+1,b+1);}}\n        if(fgetc(file)!=EOF)result=1;\n        if(ferror(file))result=2;\n    }\n    if(fclose(file)!=0)result=2;\n    if(!result)*out=temp;return result;\n/*</implement>*/}\nint main(int argc,char **argv){if(argc!=2){puts(\"\u63d0\u4f9b\u7ec3\u4e60\u4e34\u65f6\u6587\u4ef6\u8def\u5f84\u7528\u4e8e\u5f80\u8fd4\u6d4b\u8bd5\");return 0;}Contact a={\"Alice\",\"123\"},b;assert(save(argv[1],&a)==0);assert(load(argv[1],&b)==0 && strcmp(a.name,b.name)==0);return 0;}\n", "\u6587\u672c\u683c\u5f0f\u4e0d\u76f4\u63a5\u5e8f\u5217\u5316\u5185\u5b58\u7ed3\u6784\uff1b\u5148\u9a8c\u8bc1\u957f\u5ea6\uff0c\u518d\u590d\u5236\uff0c\u5931\u8d25\u4e0d\u66f4\u65b0\u8f93\u51fa\u3002\u6b64\u5355\u8054\u7cfb\u4eba\u793a\u4f8b\u62d2\u7edd\u989d\u5916\u884c\uff0c\u6279\u91cf\u5bfc\u5165\u5e94\u6269\u5c55\u4e3a\u9010\u884c\u9519\u8bef\u62a5\u544a\uff1b\u4fdd\u5b58\u76f4\u63a5\u8986\u76d6\uff0c\u4e0d\u627f\u8bfa\u539f\u5b50\u66ff\u6362\u3002");
         CMaterials.add(linkedHashMap, "legacy-2", "#include <pthread.h>\n#include <stdio.h>\n#include <assert.h>\nstatic pthread_mutex_t mutex=PTHREAD_MUTEX_INITIALIZER;\nstatic int stock=100;\ntypedef struct {int success,error;} Worker;\n/* 0\u6b63\u5e38\uff0c\u975e\u96f6pthread\u9519\u8bef\uff1b\u975e\u6cd5count\u8fd4\u56de-1\u3002 */\nint reserve(int count,int *success) {/*<implement>*/\n    if(count<=0||!success)return -1;\n    int rc=pthread_mutex_lock(&mutex);if(rc)return rc;\n    *success=stock>=count;\n    if(*success)stock-=count;\n    return pthread_mutex_unlock(&mutex);\n/*</implement>*/}\nstatic void *work(void *argument){Worker *w=argument;for(int i=0;i<10;i++){int ok=0;int rc=reserve(1,&ok);if(rc){w->error=rc;break;}w->success+=ok;}return NULL;}\nint main(void){\n    pthread_t threads[16];Worker results[16]={{0}};int made=0,failed=0;\n    for(int i=0;i<16;i++){int rc=pthread_create(&threads[i],NULL,work,&results[i]);if(rc){failed=1;break;}made++;}\n    for(int i=0;i<made;i++){if(pthread_join(threads[i],NULL)!=0){/* \u4e0d\u9500\u6bc1\u53ef\u80fd\u4ecd\u5728\u4f7f\u7528\u7684\u9501 */return 2;}}\n    int successes=0;for(int i=0;i<made;i++){successes+=results[i].success;if(results[i].error)failed=1;}\n    assert(stock>=0 && successes==100-stock);if(!failed)assert(successes==100);\n    if(pthread_mutex_destroy(&mutex)!=0)return 3;\n    return failed?1:0;\n}\n", "cc -std=c11 -Wall -Wextra -pthread main.c -o practice\uff1bTSan \u53e6\u52a0 -fsanitize=thread -g\u3002\u521b\u5efa\u5931\u8d25\u4ecd join \u5df2\u521b\u5efa\u7ebf\u7a0b\uff0c\u5168\u90e8\u5b8c\u6210\u624d\u8bfb\u7ed3\u679c/\u9500\u6bc1\u9501\u3002pthread \u8fd4\u56de\u9519\u8bef\u7801\u4e0d\u662f errno\uff1b\u4e0d\u80fd\u628a volatile \u4f5c\u4e3a\u4e92\u65a5\u3002");
         CMaterials.add(linkedHashMap, "legacy-3", "#include <stdatomic.h>\n#include <pthread.h>\n#include <assert.h>\nstatic atomic_int counter=ATOMIC_VAR_INIT(0);\nstatic void increment(void) {/*<implement>*/\n    atomic_fetch_add_explicit(&counter,1,memory_order_relaxed);\n/*</implement>*/}\nstatic void *worker(void *unused){(void)unused;for(int i=0;i<10000;i++)increment();return NULL;}\nint main(void){pthread_t threads[16];int count=0,failed=0;for(int i=0;i<16;i++){if(pthread_create(&threads[i],NULL,worker,NULL)!=0){failed=1;break;}count++;}for(int i=0;i<count;i++){if(pthread_join(threads[i],NULL)!=0)return 2;}assert(atomic_load_explicit(&counter,memory_order_relaxed)==count*10000);return failed?1:0;}\n", "relaxed \u4fdd\u8bc1\u8ba1\u6570\u539f\u5b50\u6027\u4f46\u4e0d\u53d1\u5e03\u5176\u4ed6\u5185\u5b58\uff0cjoin \u4e4b\u540e\u8bfb\u53d6\u6700\u7ec8\u8ba1\u6570\u3002cc -std=c11 -pthread main.c\uff1b\u67d0\u4e9b\u5e73\u53f0\u9700 -latomic\u3002\u5e94\u53e6\u5916\u8fd0\u884c TSan\uff0c\u4e0d\u80fd\u7528\u9759\u6001\u5173\u952e\u5b57\u5339\u914d\u66ff\u4ee3\u7ade\u4e89\u8bc1\u636e\u3002");
+        linkedHashMap.put("c-adv-reverse", new ExerciseMaterial("main.c", """
+static void reverse_range(char *s, int left, int right) {
+    while (left < right) {
+        char t = s[left];
+        s[left++] = s[right];
+        s[right--] = t;
+    }
+}
+
+void reverse_words(char *s) {
+    /*<implement>*/
+    if (s == NULL) {
+        return;
+    }
+    int len = (int)strlen(s);
+    int start = 0;
+    while (start < len && s[start] == ' ') {
+        start++;
+    }
+    int end = len;
+    while (end > start && s[end - 1] == ' ') {
+        end--;
+    }
+    if (start > 0) {
+        memmove(s, s + start, (size_t)(end - start));
+    }
+    len = end - start;
+    s[len] = '\\0';
+    reverse_range(s, 0, len - 1);
+    int word = 0;
+    for (int i = 0; i <= len; i++) {
+        if (s[i] == ' ' || s[i] == '\\0') {
+            reverse_range(s, word, i - 1);
+            word = i + 1;
+        }
+    }
+    /*</implement>*/
+}
+
+int rotate_left(int *a, int n, int k) {
+    /*<implement>*/
+    if (a == NULL || n <= 0) {
+        return -1;
+    }
+    k %= n;
+    if (k < 0) {
+        k += n;
+    }
+    for (int i = 0; i < k / 2; i++) {
+        int t = a[i];
+        a[i] = a[k - 1 - i];
+        a[k - 1 - i] = t;
+    }
+    for (int i = k, j = n - 1; i < j; i++, j--) {
+        int t = a[i];
+        a[i] = a[j];
+        a[j] = t;
+    }
+    for (int i = 0, j = n - 1; i < j; i++, j--) {
+        int t = a[i];
+        a[i] = a[j];
+        a[j] = t;
+    }
+    return 0;
+    /*</implement>*/
+}
+""", "`reverse_words` 先去掉首尾空白，再整体反转字符串，然后逐个单词反转回来，全程原地操作。`rotate_left` 用三次逆序法：先反转前 k 个，再反转剩余部分，最后整体反转，空间 O(1)。k 先取模以处理 k>=n。"));
+        linkedHashMap.put("c-adv-hash", new ExerciseMaterial("main.c", """
+#include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
+
+typedef struct HM HashMap;
+void hm_init(HashMap *m, int capacity);
+int hm_put(HashMap *m, const char *key, int value);
+int hm_get(HashMap *m, const char *key, int *out);
+int hm_remove(HashMap *m, const char *key);
+void hm_free(HashMap *m);
+
+typedef struct { char *key; int value; int state; } HmEntry;
+struct HM { HmEntry *entries; int size; int used; int live; };
+
+static unsigned long hm_hash(const char *s) {
+    unsigned long h = 1469598103934665603UL;
+    while (*s) { h ^= (unsigned char)*s++; h *= 1099511628211UL; }
+    return h;
+}
+
+void hm_init(HashMap *m, int capacity) {
+    int size = 8;
+    while (size < capacity) size <<= 1;
+    m->entries = calloc((size_t)size, sizeof(HmEntry));
+    m->size = size;
+    m->used = 0;
+    m->live = 0;
+}
+
+static int hm_find(HashMap *m, const char *key, int *found) {
+    unsigned long mask = (unsigned long)(m->size - 1);
+    unsigned long idx = hm_hash(key) & mask;
+    int first_tomb = -1;
+    for (int i = 0; i < m->size; i++) {
+        int pos = (int)((idx + (unsigned long)i) & mask);
+        HmEntry *e = &m->entries[pos];
+        if (e->state == 0) {
+            *found = 0;
+            return first_tomb >= 0 ? first_tomb : pos;
+        }
+        if (e->state == 1 && strcmp(e->key, key) == 0) {
+            *found = 1;
+            return pos;
+        }
+        if (e->state == 2 && first_tomb < 0) {
+            first_tomb = pos;
+        }
+    }
+    *found = 0;
+    return first_tomb;
+}
+
+static void hm_rehash(HashMap *m) {
+    int old_size = m->size;
+    HmEntry *old = m->entries;
+    m->size = old_size * 2;
+    m->entries = calloc((size_t)m->size, sizeof(HmEntry));
+    m->used = 0;
+    m->live = 0;
+    for (int i = 0; i < old_size; i++) {
+        if (old[i].state == 1) {
+            int found = 0;
+            int slot = hm_find(m, old[i].key, &found);
+            m->entries[slot] = old[i];
+            m->used++;
+            m->live++;
+        }
+    }
+    free(old);
+}
+
+int hm_put(HashMap *m, const char *key, int value) {
+    if (m == NULL || key == NULL) {
+        return -1;
+    }
+    if ((m->used + 1) * 2 >= m->size) {
+        hm_rehash(m);
+    }
+    /*<implement>*/
+    int found = 0;
+    int slot = hm_find(m, key, &found);
+    if (found) {
+        m->entries[slot].value = value;
+        return 0;
+    }
+    if (slot < 0) {
+        return -1;
+    }
+    if (m->entries[slot].state == 0) {
+        m->used++;
+    }
+    m->entries[slot].key = strdup(key);
+    m->entries[slot].value = value;
+    m->entries[slot].state = 1;
+    m->live++;
+    return 0;
+    /*</implement>*/
+}
+
+int hm_get(HashMap *m, const char *key, int *out) {
+    if (m == NULL || key == NULL || out == NULL) {
+        return 0;
+    }
+    int found = 0;
+    int slot = hm_find(m, key, &found);
+    if (!found) {
+        return 0;
+    }
+    *out = m->entries[slot].value;
+    return 1;
+}
+
+int hm_remove(HashMap *m, const char *key) {
+    if (m == NULL || key == NULL) {
+        return 0;
+    }
+    int found = 0;
+    int slot = hm_find(m, key, &found);
+    if (!found) {
+        return 0;
+    }
+    free(m->entries[slot].key);
+    m->entries[slot].key = NULL;
+    m->entries[slot].state = 2;
+    m->live--;
+    return 1;
+}
+
+void hm_free(HashMap *m) {
+    if (m == NULL) {
+        return;
+    }
+    for (int i = 0; i < m->size; i++) {
+        if (m->entries[i].state == 1) {
+            free(m->entries[i].key);
+        }
+    }
+    free(m->entries);
+    m->entries = NULL;
+    m->size = 0;
+}
+""", "开放寻址线性探测：空槽结束探测，墓碑保存删除痕迹以保持探测链，插入时优先复用第一个墓碑位置；已存在 key 在原位置更新值。find 返回（位置，是否找到），负载超过一半时 rehash 扩容，删除时释放 key 内存并把 live 计数减一。"));
+        linkedHashMap.put("c-chal-expr", new ExerciseMaterial("main.c", """
+#include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
+
+/* 中缀表达式求值：支持 + - * /、括号、整数（strtol 解析），结果按 double 输出 */
+double eval_expr(const char *expr, int *ok);
+
+double apply_op(double a, double b, char op, int *ok) {
+    switch (op) {
+        case '+': return a + b;
+        case '-': return a - b;
+        case '*': return a * b;
+        case '/':
+            if (b == 0.0) { *ok = 0; return 0.0; }
+            return a / b;
+        default: *ok = 0; return 0.0;
+    }
+}
+
+double eval_expr(const char *expr, int *ok) {
+    /*<implement>*/
+    if (ok != NULL) {
+        *ok = 0;
+    }
+    if (expr == NULL) {
+        return 0.0;
+    }
+    const char *p = expr;
+    double values[256];
+    char ops[256];
+    int vtop = 0, otop = 0;
+    int expect_value = 1;
+    while (*p != '\\0') {
+        if (*p == ' ') {
+            p++;
+            continue;
+        }
+        if (expect_value) {
+            if (*p == '(') {
+                ops[otop++] = *p;
+                p++;
+                continue;
+            }
+            if (*p == '+' || *p == '-') {
+                /* 一元符号：压入 'u+'/'u-' 记号，等数值解析后立即取反 */
+                if (otop >= 256) return 0.0;
+                ops[otop++] = *p == '-' ? 'n' : 'p';
+                p++;
+                continue;
+            }
+            if ((*p >= '0' && *p <= '9')) {
+                char *end = NULL;
+                double v = strtod(p, &end);
+                if (end == p || vtop >= 256) {
+                    return 0.0;
+                }
+                if (otop > 0 && (ops[otop - 1] == 'n' || ops[otop - 1] == 'p')) {
+                    char sign = ops[--otop];
+                    if (sign == 'n') v = -v;
+                }
+                values[vtop++] = v;
+                p = end;
+                expect_value = 0;
+                continue;
+            }
+            return 0.0;
+        }
+        if (*p == ')') {
+            while (otop > 0 && ops[otop - 1] != '(') {
+                double b = values[--vtop], a = values[--vtop];
+                char op = ops[--otop];
+                switch (op) {
+                    case '+': values[vtop++] = a + b; break;
+                    case '-': values[vtop++] = a - b; break;
+                    case '*': values[vtop++] = a * b; break;
+                    case '/': if (b == 0.0) return 0.0; values[vtop++] = a / b; break;
+                }
+            }
+            if (otop == 0 || ops[otop - 1] != '(') {
+                return 0.0;
+            }
+            otop--;
+            p++;
+            continue;
+        }
+        if (*p == '+' || *p == '-' || *p == '*' || *p == '/') {
+            int prec = (*p == '+' || *p == '-') ? 1 : 2;
+            while (otop > 0 && ops[otop - 1] != '(') {
+                int top_prec = (ops[otop - 1] == '+' || ops[otop - 1] == '-') ? 1 : 2;
+                if (top_prec < prec) {
+                    break;
+                }
+                double b = values[--vtop], a = values[--vtop];
+                char op = ops[--otop];
+                switch (op) {
+                    case '+': values[vtop++] = a + b; break;
+                    case '-': values[vtop++] = a - b; break;
+                    case '*': values[vtop++] = a * b; break;
+                    case '/': if (b == 0.0) return 0.0; values[vtop++] = a / b; break;
+                }
+            }
+            ops[otop++] = *p;
+            p++;
+            expect_value = 1;
+            continue;
+        }
+        return 0.0;
+    }
+    if (expect_value) {
+        return 0.0;
+    }
+    while (otop > 0) {
+        if (ops[otop - 1] == '(') {
+            return 0.0;
+        }
+        double b = values[--vtop], a = values[--vtop];
+        char op = ops[--otop];
+        switch (op) {
+            case '+': values[vtop++] = a + b; break;
+            case '-': values[vtop++] = a - b; break;
+            case '*': values[vtop++] = a * b; break;
+            case '/': if (b == 0.0) return 0.0; values[vtop++] = a / b; break;
+        }
+    }
+    if (vtop != 1) {
+        return 0.0;
+    }
+    if (ok != NULL) {
+        *ok = 1;
+    }
+    return values[0];
+    /*</implement>*/
+}
+""", "使用双栈（数值栈与运算符栈）实现即时的中缀求值：数字入数值栈；运算符入栈前处理优先级不低于它的栈顶运算符；右括号一路弹栈到左括号；扫描结束弹空运算符栈。除零与不配对括号直接让 ok=0。"));
+        linkedHashMap.put("c-chal-bitset", new ExerciseMaterial("main.c", """
+#include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
+
+typedef struct { unsigned long *bits; int nbits; } BitSet;
+
+void bs_init(BitSet *b, int nbits);
+void bs_set(BitSet *b, int i);
+void bs_reset(BitSet *b, int i);
+int bs_get(const BitSet *b, int i);
+int bs_popcount(const BitSet *b);
+int bs_and_count(const BitSet *a, const BitSet *b);
+void bs_free(BitSet *b);
+
+void bs_init(BitSet *b, int nbits) {
+    b->nbits = nbits < 0 ? 0 : nbits;
+    int words = (b->nbits + 63) / 64;
+    b->bits = calloc((size_t)(words > 0 ? words : 1), sizeof(unsigned long));
+}
+
+void bs_set(BitSet *b, int i) {
+    /*<implement>*/
+    if (i < 0 || i >= b->nbits) {
+        return;
+    }
+    b->bits[i / 64] |= 1UL << (i % 64);
+    /*</implement>*/
+}
+
+void bs_reset(BitSet *b, int i) {
+    if (i < 0 || i >= b->nbits) {
+        return;
+    }
+    b->bits[i / 64] &= ~(1UL << (i % 64));
+}
+
+int bs_get(const BitSet *b, int i) {
+    if (i < 0 || i >= b->nbits) {
+        return 0;
+    }
+    return (int)((b->bits[i / 64] >> (i % 64)) & 1UL);
+}
+
+int bs_popcount(const BitSet *b) {
+    int words = (b->nbits + 63) / 64;
+    int count = 0;
+    for (int w = 0; w < words; w++) {
+        unsigned long word = b->bits[w];
+        while (word) {
+            word &= word - 1;
+            count++;
+        }
+    }
+    return count;
+}
+
+int bs_and_count(const BitSet *a, const BitSet *b) {
+    int words = (a->nbits + 63) / 64;
+    int count = 0;
+    for (int w = 0; w < words; w++) {
+        unsigned long word = a->bits[w] & b->bits[w];
+        while (word) {
+            word &= word - 1;
+            count++;
+        }
+    }
+    return count;
+}
+
+void bs_free(BitSet *b) {
+    free(b->bits);
+    b->bits = NULL;
+    b->nbits = 0;
+}
+
+/* 链式哈希：桶内使用链表，扩容时重新分布 */
+typedef struct HNode { char *key; int value; struct HNode *next; } HNode;
+typedef struct { HNode **buckets; int nbuckets; } HMap;
+
+static unsigned long hmap_hash(const char *s) {
+    unsigned long h = 5381;
+    while (*s) h = h * 33 + (unsigned char)*s++;
+    return h;
+}
+
+void hmap_init(HMap *m, int nbuckets) {
+    m->nbuckets = nbuckets > 0 ? nbuckets : 16;
+    m->buckets = calloc((size_t)m->nbuckets, sizeof(HNode *));
+}
+
+static HNode **hmap_find(HMap *m, const char *key) {
+    HNode **cur = &m->buckets[hmap_hash(key) % (unsigned long)m->nbuckets];
+    while (*cur != NULL && strcmp((*cur)->key, key) != 0) {
+        cur = &(*cur)->next;
+    }
+    return cur;
+}
+
+int hmap_put(HMap *m, const char *key, int value) {
+    /*<implement>*/
+    if (m == NULL || key == NULL) {
+        return -1;
+    }
+    HNode **slot = hmap_find(m, key);
+    if (*slot != NULL) {
+        (*slot)->value = value;
+        return 0;
+    }
+    HNode *node = malloc(sizeof(HNode));
+    if (node == NULL) {
+        return -1;
+    }
+    size_t len = strlen(key);
+    node->key = malloc(len + 1);
+    if (node->key == NULL) {
+        free(node);
+        return -1;
+    }
+    memcpy(node->key, key, len + 1);
+    node->value = value;
+    node->next = NULL;
+    *slot = node;
+    return 0;
+    /*</implement>*/
+}
+
+int hmap_get(const HMap *m, const char *key, int *out) {
+    if (m == NULL || key == NULL || out == NULL) {
+        return 0;
+    }
+    HNode **cur = &m->buckets[hmap_hash(key) % (unsigned long)m->nbuckets];
+    while (*cur != NULL && strcmp((*cur)->key, key) != 0) {
+        cur = &(*cur)->next;
+    }
+    if (*cur == NULL) {
+        return 0;
+    }
+    *out = (*cur)->value;
+    return 1;
+}
+
+int hmap_remove(HMap *m, const char *key) {
+    if (m == NULL || key == NULL) {
+        return 0;
+    }
+    HNode **slot = hmap_find(m, key);
+    if (*slot == NULL) {
+        return 0;
+    }
+    HNode *node = *slot;
+    *slot = node->next;
+    free(node->key);
+    free(node);
+    return 1;
+}
+
+void hmap_free(HMap *m) {
+    if (m == NULL) {
+        return;
+    }
+    for (int i = 0; i < m->nbuckets; i++) {
+        HNode *cur = m->buckets[i];
+        while (cur != NULL) {
+            HNode *next = cur->next;
+            free(cur->key);
+            free(cur);
+            cur = next;
+        }
+    }
+    free(m->buckets);
+    m->buckets = NULL;
+    m->nbuckets = 0;
+}
+""", "位图以 64 位字数组存储，下标 i 对应 `word[i/64]` 的第 `i%64` 位。popcount 用 `word &= word-1` 逐个清除最低置位；交集计数对两个字做按位与后再计数。边界检查避免越界读写。"));
         return Map.copyOf(linkedHashMap);
     }
 }

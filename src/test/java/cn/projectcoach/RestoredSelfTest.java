@@ -6,7 +6,7 @@ import java.util.*;
 public final class RestoredSelfTest {
     public static void main(String[] args) throws Exception {
         var catalog = Curriculum.builtin();
-        check(catalog.entries().size() == 99, "99 exercises");
+        check(catalog.entries().size() == 129, "129 exercises");
         check(PracticeLocation.choices(new String[]{"module-b/src", "module-a/src", "module-b/src"})
                 .equals(List.of("module-a/src", "module-b/src")), "source root choices sorted and unique");
         check(PracticeLocation.choices(new String[0]).isEmpty(), "no source root does not default to project root");
