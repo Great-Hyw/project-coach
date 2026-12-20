@@ -6,7 +6,7 @@ import java.util.*;
 public final class RestoredSelfTest {
     public static void main(String[] args) throws Exception {
         var catalog = Curriculum.builtin();
-        check(catalog.entries().size() == 95, "95 exercises");
+        check(catalog.entries().size() == 99, "99 exercises");
         check(PracticeLocation.choices(new String[]{"module-b/src", "module-a/src", "module-b/src"})
                 .equals(List.of("module-a/src", "module-b/src")), "source root choices sorted and unique");
         check(PracticeLocation.choices(new String[0]).isEmpty(), "no source root does not default to project root");
@@ -29,10 +29,22 @@ public final class RestoredSelfTest {
             check(files.containsKey("run_acceptance.py"), entry.id()+" runner");
             check(files.get("TASK.md").contains("参数"), entry.id()+" parameters");
             check(!files.get(entry.fileName()).contains("/*<implement>*/"), entry.id()+" markers");
+            if (entry.stack().equals("Spring")) {
+                String pom = files.get("pom.xml");
+                check(pom != null, entry.id()+" spring pom");
+                check(pom.contains("<artifactId>spring-boot-starter-parent</artifactId>"), entry.id()+" boot parent");
+                check(pom.contains("<artifactId>spring-boot-starter</artifactId>"), entry.id()+" starter coordinates");
+                check(pom.contains("<artifactId>" + entry.id() + "</artifactId>") || pom.contains("<artifactId>practice-" + entry.id() + "</artifactId>"), entry.id()+" own coordinates");
+                check(pom.contains("<groupId>" + ExercisePom.packageOf(files.get(entry.fileName())) + "</groupId>"), entry.id()+" matching group id");
+                check(pom.contains("<testInclude>") || pom.contains("<testIncludes>"), entry.id()+" test compile isolation");
+            } else {
+                check(!files.containsKey("pom.xml"), entry.id()+" non-spring has no pom");
+            }
             if (entry.fileName().endsWith(".java")) {
                 check(javaNames.add(entry.fileName()), entry.id()+" unique Java name");
                 check(!files.get(entry.fileName()).matches("(?s).*\\bclass Practice\\b.*"), entry.id()+" old class");
             }
+            Files.createDirectories(practice);
             Path dir = Files.createDirectory(practice.resolve(directory));
             for (var file : files.entrySet()) {
                 Path destination = dir.resolve(file.getKey());
@@ -46,7 +58,11 @@ public final class RestoredSelfTest {
             Files.delete(dir.resolve("my-notes.txt"));
             PracticeCleanup.delete(root, PracticeCleanup.scan(root).getFirst());
             check(!Files.exists(dir), "cleanup round trip");
+            if (entry.stack().equals("Spring")) check(!Files.exists(dir.resolve("pom.xml")), entry.id()+" cleanup removes generated pom");
+            check(!Files.exists(practice), "empty generated container must be removed");
+            check(Files.isDirectory(root), "source root must remain");
         }
+        Files.createDirectories(practice);
         Path legacy = Files.createDirectory(root.resolve("project-coach-practice"));
         var sample = PracticeFiles.generate(catalog.entries().getFirst(), "基础");
         for (Path dir : List.of(practice.resolve(PracticePackages.directory()), legacy.resolve("exercise-" + UUID.randomUUID()))) {
@@ -59,7 +75,18 @@ public final class RestoredSelfTest {
         }
         check(PracticeCleanup.scan(root).size() == 2, "new and legacy cleanup coexist");
         for (var candidate : PracticeCleanup.scan(root)) PracticeCleanup.delete(root, candidate);
-        Files.delete(legacy);
+        check(!Files.exists(legacy) && !Files.exists(practice), "both empty generated containers removed");
+        Files.createDirectories(practice);
+        Path retained = Files.writeString(practice.resolve("my-notes.txt"), "keep user files");
+        Path extra = Files.createDirectory(practice.resolve(PracticePackages.directory()));
+        for (var file : sample.entrySet()) {
+            Path destination = extra.resolve(file.getKey());
+            Files.createDirectories(destination.getParent());
+            Files.writeString(destination, file.getValue());
+        }
+        PracticeCleanup.delete(root, PracticeCleanup.scan(root).getFirst());
+        check(Files.exists(retained) && Files.isDirectory(practice), "nonempty generated container retained");
+        Files.delete(retained);
         check(PracticePackages.source("package old.name;\npublic class A {}", "com.example.test")
                 .startsWith("package com.example.test;"), "replace existing AI package");
         try {
@@ -77,9 +104,29 @@ public final class RestoredSelfTest {
         check(functions.containsKey("parser.h"), "c-functions-basic header asset");
         check(functions.get("parser.h").contains("int parse_int(const char *text,int *out);"), "c-functions header declaration");
         check(functions.get("run_acceptance.py").contains("copy('parser.h'"), "c-functions runner provides header");
-        System.out.println("PASS: 95 catalogs, generated assets/contracts, unique Java names, cleanup with unknown-file protection");
+        checkSpringPom(catalog, "spring-web", "spring-boot-starter-web", "spring-boot-starter-validation");
+        checkSpringPom(catalog, "springall-redis", "spring-boot-starter-data-redis");
+        checkSpringPom(catalog, "springall-mybatis", "mybatis-spring-boot-starter");
+        checkSpringPom(catalog, "springall-kafka", "spring-kafka");
+        checkSpringPom(catalog, "springall-nacos", "nacos-client");
+        checkSpringPom(catalog, "springall-security", "spring-boot-starter-security");
+        checkSpringPom(catalog, "springall-batch", "spring-boot-starter-batch");
+        checkSpringPom(catalog, "springall-websocket", "spring-boot-starter-websocket");
+        var springPom = PracticeFiles.generate(catalog.entries().stream().filter(e -> e.id().equals("spring-ioc")).findFirst().orElseThrow(), "基础").get("pom.xml");
+        check(springPom.contains("<packaging>jar</packaging>") && springPom.contains("<java.version>21</java.version>"), "spring pom packaging and java release");
+        check(springPom.contains("<exclude>AcceptanceTest.java</exclude>"), "spring pom keeps assertions out of main sources");
+        System.out.println("PASS: 99 catalogs, generated assets/contracts, unique Java names, cleanup with unknown-file protection");
     }
     private static void check(boolean ok, String message) {
         if (!ok) throw new AssertionError(message);
+    }
+
+    private static void checkSpringPom(Curriculum catalog, String id, String... artifacts) {
+        var entry = catalog.entries().stream().filter(e -> e.id().equals(id)).findFirst().orElseThrow();
+        String pom = PracticeFiles.generate(entry, "基础").get("pom.xml");
+        check(pom != null, id + " pom exists");
+        for (String artifact : artifacts) {
+            check(pom.contains("<artifactId>" + artifact + "</artifactId>"), id + " needs " + artifact);
+        }
     }
 }

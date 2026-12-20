@@ -98,34 +98,52 @@ implements ToolWindowFactory {
         JButton jButton4 = new JButton("AI \u51fa\u65b0\u9898\u2026");
         JButton acceptanceButton = new JButton("运行本题独立断言验收…");
         acceptanceButton.addActionListener(event -> AcceptanceAction.start(project, jPanel));
+        javax.swing.JPopupMenu reportMenu = new javax.swing.JPopupMenu();
+        javax.swing.JMenuItem clearReport = new javax.swing.JMenuItem("清除本题验收报告…");
+        clearReport.addActionListener(event -> AcceptanceAction.clearReport(project));
+        reportMenu.add(clearReport);
+        acceptanceButton.setComponentPopupMenu(reportMenu);
+        acceptanceButton.setToolTipText("验收结果保存在题目目录；右键可清除本题报告");
         jButton4.addActionListener(actionEvent -> AiExerciseAction.start(project, jPanel, (Curriculum.Entry)jComboBox4.getSelectedItem(), (String)jComboBox5.getSelectedItem(), jButton4));
         JButton jButton5 = new JButton("\u68c0\u67e5\u5f53\u524d\u6e90\u7801\uff08\u4ec5\u7ebf\u7d22\uff09");
         JButton jButton6 = new JButton("\u8bb0\u5f55\u6d4b\u8bd5\u8bc1\u636e / \u9a8c\u6536\u72b6\u6001");
         final JButton jButton7 = new JButton("\u53ef\u9009 AI \u8f85\u52a9\u8bc4\u5ba1\u2026");
         Runnable runnable = () -> {
             Curriculum.Entry entry = (Curriculum.Entry)jComboBox4.getSelectedItem();
+            String difficulty = (String)jComboBox5.getSelectedItem();
             if (entry != null) {
-                jTextArea.setText(entry.markdown((String)jComboBox5.getSelectedItem()));
+                jTextArea.setText(entry.markdown(difficulty));
+                jTextArea.setCaretPosition(0);
+            } else {
+                jTextArea.setText("当前方向在「" + difficulty + "」难度下没有题目。" + ("基础".equals(difficulty) ? "" : "可切换难度，或查看该方向已有的基础题。"));
                 jTextArea.setCaretPosition(0);
             }
         };
         boolean[] blArray = new boolean[]{false};
         Runnable runnable2 = () -> {
             jComboBox4.removeAllItems();
-            curriculum.find((String)jComboBox.getSelectedItem(), (String)jComboBox2.getSelectedItem(), (String)jComboBox3.getSelectedItem()).forEach(jComboBox4::addItem);
+            curriculum.find((String)jComboBox.getSelectedItem(), (String)jComboBox2.getSelectedItem(), (String)jComboBox3.getSelectedItem(), (String)jComboBox5.getSelectedItem()).forEach(jComboBox4::addItem);
             runnable.run();
         };
         Runnable runnable3 = () -> {
             jComboBox3.removeAllItems();
-            curriculum.points((String)jComboBox.getSelectedItem(), (String)jComboBox2.getSelectedItem()).forEach(jComboBox3::addItem);
+            curriculum.points((String)jComboBox.getSelectedItem(), (String)jComboBox2.getSelectedItem(), (String)jComboBox5.getSelectedItem()).forEach(jComboBox3::addItem);
+            if (jComboBox3.getItemCount() == 0) {
+                jTextArea.setText("该章节在「" + jComboBox5.getSelectedItem() + "」难度下没有知识点。");
+                jTextArea.setCaretPosition(0);
+            }
         };
         Runnable runnable4 = () -> {
             blArray[0] = true;
             jComboBox2.removeAllItems();
-            curriculum.chapters((String)jComboBox.getSelectedItem()).forEach(jComboBox2::addItem);
+            curriculum.chapters((String)jComboBox.getSelectedItem(), (String)jComboBox5.getSelectedItem()).forEach(jComboBox2::addItem);
             runnable3.run();
             blArray[0] = false;
             runnable2.run();
+            if (jComboBox2.getItemCount() == 0) {
+                jTextArea.setText("该方向在「" + jComboBox5.getSelectedItem() + "」难度下没有章节。");
+                jTextArea.setCaretPosition(0);
+            }
         };
         jComboBox.addActionListener(actionEvent -> {
             CoachPreferences.set("stack", (String)jComboBox.getSelectedItem());
@@ -148,7 +166,7 @@ implements ToolWindowFactory {
         jComboBox4.addActionListener(actionEvent -> runnable.run());
         jComboBox5.addActionListener(actionEvent -> {
             CoachPreferences.set("difficulty", (String)jComboBox5.getSelectedItem());
-            runnable.run();
+            runnable4.run();
         });
         selectorPanel.setBorder(BorderFactory.createTitledBorder("\u9009\u62e9\u7ec3\u4e60"));
         CoachLayout.field(selectorPanel, "\u65b9\u5411", jComboBox);
@@ -291,10 +309,31 @@ implements ToolWindowFactory {
                 return;
             }
             String string = (String)jComboBox5.getSelectedItem();
+            try {
+                Path existing = PracticeDedup.find(project, null, entry.id());
+                if (existing != null) {
+                    VirtualFile file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(existing.resolve(entry.fileName()));
+                    if (file == null) file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(existing.resolve("TASK.md"));
+                    if (file != null) Editors.open(project, file);
+                    jTextArea.setText("该题已生成，已打开原练习，不新增或覆盖作答：\n" + existing);
+                    return;
+                }
+            } catch (IOException error) {
+                Messages.showErrorDialog(project, "检查已有练习失败，已停止生成：" + error.getMessage(), "Project Coach");
+                return;
+            }
             VirtualFile sourceRoot = PracticeLocation.choose(project, false);
             if (sourceRoot == null) return;
             WriteCommandAction.runWriteCommandAction((Project)project, () -> {
                 try {
+                    Path existing = PracticeDedup.find(project, sourceRoot, entry.id());
+                    if (existing != null) {
+                        VirtualFile file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(existing.resolve(entry.fileName()));
+                        if (file == null) file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(existing.resolve("TASK.md"));
+                        if (file != null) Editors.open(project, file);
+                        jTextArea.setText("该题已生成，已打开原练习，不新增或覆盖作答：\n" + existing);
+                        return;
+                    }
                     VirtualFile virtualFile = sourceRoot;
                     if (virtualFile == null) {
                         throw new IllegalStateException();
@@ -307,6 +346,8 @@ implements ToolWindowFactory {
                     String packageName = entry.fileName().endsWith(".java") ? PracticeLocation.packageName(project, sourceRoot, directory) : null;
                     VirtualFile virtualFile3 = virtualFile2.createChildDirectory((Object)this, directory);
                     Map<String, String> map = PracticeFiles.generate(entry, string);
+                    map = new java.util.LinkedHashMap<>(map);
+                    map.put("TASK.md", PracticeDedup.task(entry.id(), map.get("TASK.md")));
                     if (packageName != null) map = PracticePackages.files(map, packageName);
                     for (Map.Entry<String, String> entry2 : map.entrySet()) {
                         VirtualFile virtualFile4;
@@ -319,9 +360,12 @@ implements ToolWindowFactory {
                     }
                     VirtualFile virtualFile6 = virtualFile3.findChild(entry.fileName());
                     if (virtualFile6 != null) {
-                        FileEditorManager.getInstance((Project)project).openFile(virtualFile6, true);
+                        Editors.open(project, virtualFile6);
                     }
-                    jTextArea.setText("\u5df2\u751f\u6210\u5b9e\u9645\u4ee3\u7801\u6846\u67b6\u5e76\u5728\u4e3b\u7f16\u8f91\u533a\u6253\u5f00\uff1a" + virtualFile3.getPath() + "/" + entry.fileName() + "\n\u751f\u6210\u6587\u4ef6\uff1a\n" + String.join((CharSequence)"\n", map.keySet()) + "\n\u53c2\u8003\u7b54\u6848\u901a\u8fc7\u67e5\u770b\u7b54\u6848\u6309\u94ae\u5728\u4e3b\u7f16\u8f91\u533a\u6253\u5f00\uff1b\u4e0d\u4f1a\u8986\u76d6\u5df2\u6709\u4e1a\u52a1\u6587\u4ef6\u3002\n\n" + entry.markdown(string));
+                    if (entry.stack().equals("Spring")) {
+                        SpringProjectLink.link(project, virtualFile3);
+                    }
+                    jTextArea.setText("\u5df2\u751f\u6210\u5b9e\u9645\u4ee3\u7801\u6846\u67b6\u5e76\u5728\u4e3b\u7f16\u8f91\u533a\u6253\u5f00\uff1a" + virtualFile3.getPath() + "/" + entry.fileName() + "\n\u751f\u6210\u6587\u4ef6\uff1a\n" + String.join((CharSequence)"\n", map.keySet()) + (entry.stack().equals("Spring") ? "\n\u5df2\u628a\u672c\u9898 pom.xml \u767b\u8bb0\u4e3a Maven \u5de5\u7a0b\uff0c\u9996\u6b21\u5bfc\u5165\u4f1a\u4e0b\u8f7d\u4f9d\u8d56\uff1b\u82e5\u4ecd\u663e\u7ea2\uff0c\u53f3\u952e pom.xml \u2192 \u201c\u6dfb\u52a0\u4e3a Maven \u9879\u76ee\u201d\u3002" : "") + "\n\u53c2\u8003\u7b54\u6848\u901a\u8fc7\u67e5\u770b\u7b54\u6848\u6309\u94ae\u5728\u4e3b\u7f16\u8f91\u533a\u6253\u5f00\uff1b\u4e0d\u4f1a\u8986\u76d6\u5df2\u6709\u4e1a\u52a1\u6587\u4ef6\u3002\n\n" + entry.markdown(string));
                 }
                 catch (Exception exception) {
                     Messages.showErrorDialog((Project)project, (String)("\u521b\u5efa\u672a\u5b8c\u6210\uff08\u4e0d\u4e00\u5b9a\u662f\u6743\u9650\u95ee\u9898\uff09\u3002\n" + exception.getClass().getSimpleName() + ": " + exception.getMessage() + "\n\u8bf7\u4fdd\u7559\u6b64\u4fe1\u606f\u548c\u751f\u6210\u76ee\u5f55\uff0c\u4ee5\u4fbf\u6392\u67e5\uff1b\u4e0d\u4f1a\u8986\u76d6\u5df2\u6709\u4e1a\u52a1\u6e90\u7801\u3002"), (String)"Project Coach");
@@ -334,7 +378,7 @@ implements ToolWindowFactory {
             VirtualFile virtualFile2 = editor == null ? null : FileDocumentManager.getInstance().getFile(editor.getDocument());
             VirtualFile virtualFile3 = virtualFile = virtualFile2 == null || virtualFile2.getParent() == null ? null : virtualFile2.getParent().findChild("ANSWER.md");
             if (virtualFile != null && (virtualFile2.getParent().getName().startsWith("exercise-") || virtualFile2.getParent().getName().startsWith("exercise_"))) {
-                FileEditorManager.getInstance((Project)project).openFile(virtualFile, true);
+                Editors.open(project, virtualFile);
                 return;
             }
             Curriculum.Entry entry = (Curriculum.Entry)jComboBox4.getSelectedItem();
@@ -342,7 +386,7 @@ implements ToolWindowFactory {
                 return;
             }
             if (Messages.showYesNoDialog((Project)project, (String)"\u5c06\u5c55\u793a\u5f53\u524d\u6240\u9009\u9898\u7684\u5b8c\u6574\u53c2\u8003\u5b9e\u73b0\u4e0e\u89e3\u91ca\uff08\u4e0d\u662f\u5f53\u524d\u6587\u4ef6\u7684\u81ea\u52a8\u5224\u9898\u7ed3\u679c\uff09\u3002\u7ee7\u7eed\uff1f", (String)"\u67e5\u770b\u53c2\u8003\u7b54\u6848", (Icon)Messages.getQuestionIcon()) == 0) {
-                FileEditorManager.getInstance((Project)project).openFile((VirtualFile)new LightVirtualFile(entry.id() + "-\u53c2\u8003\u7b54\u6848.md", (FileType)PlainTextFileType.INSTANCE, (CharSequence)(ExerciseMaterial.all().get(entry.id()).answerMarkdown() + MaterialFiles.markdown(entry.id()))), true);
+                Editors.open(project, (VirtualFile)new LightVirtualFile(entry.id() + "-\u53c2\u8003\u7b54\u6848.md", (FileType)PlainTextFileType.INSTANCE, (CharSequence)(ExerciseMaterial.all().get(entry.id()).answerMarkdown() + MaterialFiles.markdown(entry.id()))));
             }
         });
         jButton5.addActionListener(actionEvent -> {

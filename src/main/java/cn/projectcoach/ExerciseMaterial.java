@@ -31,20 +31,9 @@ public record ExerciseMaterial(String fileName, String solution, String explanat
     }
 
     public String answerCode() {
-        String string;
-        int n;
-        String string2 = this.explanation.replace("*/", "* /").replace("\r", "");
-        if (this.fileName.endsWith(".py")) {
-            n = this.solution.indexOf(START);
-            int n2 = this.solution.lastIndexOf(10, n) + 1;
-            String string3 = this.solution.substring(n2, n);
-            String string4 = string3.substring(0, string3.indexOf(35));
-            string = "\u5b9e\u73b0\u8981\u70b9\uff1a" + string2.replace("\n", "\n" + string4 + "# ");
-        } else {
-            string = "/* \u5b9e\u73b0\u8981\u70b9\uff1a\n * " + string2.replace("\n", "\n * ") + "\n */";
-        }
-        n = this.solution.indexOf(START);
-        return (this.solution.substring(0, n) + string + this.solution.substring(n + START.length())).replace(START, "").replace(END, "");
+        // 参考实现只保留可运行代码；实现要点与边界统一放在 markdown 的“实现解释与边界”一节，
+        // 不再把整段解释塞进方法体注释，避免同一段文字重复两遍。
+        return this.solution.replace(START, "").replace(END, "");
     }
 
     public String starterCode() {

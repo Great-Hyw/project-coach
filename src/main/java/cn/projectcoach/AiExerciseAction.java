@@ -125,10 +125,32 @@ public final class AiExerciseAction {
     }
 
     private static void save(Project project, AiExercise aiExercise) {
+        String exerciseId = PracticeDedup.aiId(aiExercise);
+        try {
+            java.nio.file.Path existing = PracticeDedup.find(project, null, exerciseId);
+            if (existing != null) {
+                VirtualFile file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(existing.resolve(aiExercise.file()));
+                if (file == null) file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(existing.resolve("TASK.md"));
+                if (file != null) Editors.open(project, file);
+                Messages.showInfoMessage(project, "此 AI 题已保存，已打开原练习，不会覆盖作答。", "AI 出题");
+                return;
+            }
+        } catch (java.io.IOException error) {
+            Messages.showErrorDialog(project, "检查已有练习失败，已停止保存：" + error.getMessage(), "AI 出题");
+            return;
+        }
         VirtualFile sourceRoot = PracticeLocation.choose(project, false);
         if (sourceRoot == null) return;
         WriteCommandAction.runWriteCommandAction((Project)project, () -> {
             try {
+                java.nio.file.Path existing = PracticeDedup.find(project, sourceRoot, exerciseId);
+                if (existing != null) {
+                    VirtualFile file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(existing.resolve(aiExercise.file()));
+                    if (file == null) file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(existing.resolve("TASK.md"));
+                    if (file != null) Editors.open(project, file);
+                    Messages.showInfoMessage(project, "此 AI 题已保存，已打开原练习，不会覆盖作答。", "AI 出题");
+                    return;
+                }
                 VirtualFile virtualFile = sourceRoot;
                 if (virtualFile == null) {
                     throw new IllegalStateException();
@@ -141,11 +163,11 @@ public final class AiExerciseAction {
                 String name = aiExercise.file().endsWith(".java") ? PracticeLocation.packageName(project, sourceRoot, directory) : null;
                 VirtualFile virtualFile3 = virtualFile2.createChildDirectory(AiExerciseAction.class, directory);
                 VfsUtil.saveText((VirtualFile)virtualFile3.createChildData(AiExerciseAction.class, aiExercise.file()), name == null ? aiExercise.framework() : PracticePackages.source(aiExercise.framework(), name));
-                VfsUtil.saveText((VirtualFile)virtualFile3.createChildData(AiExerciseAction.class, "TASK.md"), (String)aiExercise.taskMarkdown());
+                VfsUtil.saveText((VirtualFile)virtualFile3.createChildData(AiExerciseAction.class, "TASK.md"), PracticeDedup.task(exerciseId, aiExercise.taskMarkdown()));
                 VfsUtil.saveText((VirtualFile)virtualFile3.createChildData(AiExerciseAction.class, "ANSWER.md"), name == null ? aiExercise.answerMarkdown() : PracticePackages.files(java.util.Map.of("ANSWER.md", aiExercise.answerMarkdown()), name).get("ANSWER.md"));
                 VfsUtil.saveText((VirtualFile)virtualFile3.createChildData(AiExerciseAction.class, "EVIDENCE.md"), (String)"# \u4eba\u5de5\u6d4b\u8bd5\u8bc1\u636e\n\nAI\u751f\u6210\uff0c\u5c1a\u672a\u9a8c\u8bc1\u3002\n");
                 VfsUtil.saveText((VirtualFile)virtualFile3.createChildData(AiExerciseAction.class, ".project-coach-generated"), (String)"cn.projectcoach.idea:practice:v1");
-                FileEditorManager.getInstance((Project)project).openFile(Objects.requireNonNull(virtualFile3.findChild(aiExercise.file())), true);
+                Editors.open(project, Objects.requireNonNull(virtualFile3.findChild(aiExercise.file())));
             }
             catch (Exception exception) {
                 Messages.showErrorDialog((Project)project, (String)("\u4fdd\u5b58\u672a\u5b8c\u6210\uff1a" + exception.getClass().getSimpleName() + "\u3002\u8bf7\u68c0\u67e5\u7ec3\u4e60\u76ee\u5f55\u3002"), (String)"AI\u51fa\u9898");

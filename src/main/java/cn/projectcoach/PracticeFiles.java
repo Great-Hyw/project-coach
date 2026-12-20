@@ -35,6 +35,10 @@ public final class PracticeFiles {
         linkedHashMap.put(".project-coach-generated", "cn.projectcoach.idea:practice:v1");
         if (entry.fileName().endsWith(".java")) {
             linkedHashMap.replaceAll((name, text) -> ExerciseNames.rename(text, entry.id()));
+            if (linkedHashMap.containsKey("acceptance-pom.xml")) {
+                String source = linkedHashMap.get(entry.fileName());
+                linkedHashMap.put(ExercisePom.FILE, ExercisePom.spring(entry.id(), ExercisePom.packageOf(source)));
+            }
         }
         if (((String)linkedHashMap.get(entry.fileName())).isBlank()) {
             throw new IllegalStateException("\u4ee3\u7801\u6846\u67b6\u4e3a\u7a7a");

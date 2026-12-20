@@ -3,3 +3,4 @@
 *.iml
 __pycache__/
 *.pyc
+/dist/project-coach-0.9.11-restored/

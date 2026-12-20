@@ -31,7 +31,7 @@ public final class PracticeCleanup {
         private static final Set<String> allowed;
         static {
             Set<String> sourceNames = new HashSet<>(SOURCES);
-            Set<String> allowedNames = new HashSet<>(Set.of("TASK.md", "EVIDENCE.md", "ANSWER.md", MARKER));
+            Set<String> allowedNames = new HashSet<>(Set.of("TASK.md", "EVIDENCE.md", "ANSWER.md", "ACCEPTANCE-REPORT.md", "pom.xml", MARKER));
             // Lazy holder avoids initializing the catalog while this class is loading.
             for (var entry : ExerciseMaterial.all().entrySet()) {
                 sourceNames.add(entry.getValue().fileName());
@@ -212,6 +212,12 @@ public final class PracticeCleanup {
             Files.delete(path3);
         }
         Files.delete(candidate2.directory());
+        // Only remove the generated container when empty; never climb into the source root.
+        try {
+            Files.delete(path2);
+        } catch (java.nio.file.DirectoryNotEmptyException retained) {
+            // Other exercises or user files still belong here.
+        }
     }
 
     public record Candidate(Path directory, List<Path> files, boolean legacy) {

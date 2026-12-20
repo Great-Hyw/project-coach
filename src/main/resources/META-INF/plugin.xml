@@ -1,8 +1,10 @@
 <idea-plugin>
     <id>cn.projectcoach.idea</id>
     <name>Project Coach 开发能力训练</name>
-    <version>0.9.11-restored</version>
-    <idea-version since-build="263" until-build="263.*"/>
+    <version>0.9.15-restored</version>
+    <!-- 构建号不设上限：同一平台 API 在 2026.3.x 之后的小版本与后续版本继续可用，
+         避免每次 IDEA 小版本更新后因 until-build 被判定不兼容。 -->
+    <idea-version since-build="263"/>
     <vendor>Project Coach</vendor>
     <description><![CDATA[面向个人的项目开发练习助手：Java/C/Go/Python/Spring/Vue，自动检测环境并筛选知识体系，按语言、章节、知识点分级训练，覆盖语法、面向对象、集合、泛型、异常、IO、Stream、网络及并发等基础。离线任务、验收清单、代码线索检查与可选 AI 评审。非算法 OJ，静态线索不代表测试通过。]]></description>
     <depends>com.intellij.modules.platform</depends>

@@ -4,9 +4,9 @@
 
 ## 已实际完成
 
-- 从用户原0.8.0安装包提取并反编译恢复24个主类；保留原插件ID与真实95题材料。
-- 使用本机 IntelliJ IDEA 2026.3.1 平台库与自带JBR25编译，exit 0。仅有历史源码deprecated/unchecked编译提示。
-- `RestoredSelfTest`：95题均能生成框架、参数文档、验收脚本；go-packages 生成并运行 store 包独立断言、c-functions-basic 生成并复制 parser.h；Java主类名互不冲突；95题清理往返成功；每题新增未知文件后均阻止清理。实际exit 0。
+- 从用户原0.8.0安装包提取并反编译恢复24个主类；保留原插件ID与真实99题材料。
+- 使用本机 IntelliJ IDEA 2026.3.1 平台库与自带JBR25编译，exit 0。弃用 API 已全部替换（openFile 改 requestOpenFile、包名前缀改由源根相对路径推导），编译无 deprecated 警告，仅剩 unchecked 提示。
+- `RestoredSelfTest`：99题均能生成框架、参数文档、验收脚本；go-packages 生成并运行 store 包独立断言、c-functions-basic 生成并复制 parser.h；Java主类名互不冲突；99题清理往返成功；每题新增未知文件后均阻止清理。实际exit 0。
 - `SafetySelfTest`：AI JSON合法样例、路径穿越拒绝、HTTP拒绝、真实Java进程成功与超时终止。实际exit 0。
 - Java22题、Python14题的参考夹具：36/36独立业务与边界断言通过。
 - 同36题原始待补全框架：36/36非零退出，没有把未实现代码判为通过。

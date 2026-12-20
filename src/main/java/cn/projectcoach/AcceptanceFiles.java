@@ -22,7 +22,7 @@ public final class AcceptanceFiles {
         }
         if (id.equals("go-packages")) files.put("store/acceptance_test.go", LanguageAcceptanceCases.goStore());
         files.put("run_acceptance.py", runner(entry.stack(), entry.fileName(), id));
-        files.put("ACCEPTANCE.md", "# 独立断言验收\n\n状态：生成，尚未执行。运行 `python run_acceptance.py`（Python 3.11+）。\n"
+        files.put("ACCEPTANCE.md", "# 独立断言验收\n\n状态：生成，尚未执行。打开本题源码，点击插件“运行本题独立断言验收”，自动定位目录与工具链。Java/Spring/C/Go/Vue 均使用各自原生工具链，仅 Python 题使用 Python。报告固定保存到本题目录 ACCEPTANCE-REPORT.md，再次验收更新同一文件。\n命令行备用方式：`python run_acceptance.py`（仅此备用方式需要 Python 3.11+）。\n"
             + "测试只读取当前实现，不读取 ANSWER.md、不复制参考答案。任一断言、编译、依赖或工具缺失均非通过。\n"
             + "Java/Spring 需 JDK21；C需 C11 cc 与 pthread；Go需Go1.22（race需本机C工具链）；Spring需Maven与首次下载网络；Vue需Node20.19+/npm与首次下载网络。\n"
             + "测试在临时目录构建；原实现不覆盖。框架使用隔离测试依赖，不修改宿主pom/package。\n"

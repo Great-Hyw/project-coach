@@ -56,7 +56,12 @@ final class PracticeLocation {
     }
 
     static String packageName(Project project, VirtualFile root, String directory) {
-        String prefix = com.intellij.openapi.roots.ProjectFileIndex.getInstance(project).getPackageNameByDirectory(root);
-        return PracticePackages.packageName(prefix == null ? "" : prefix, directory);
+        String prefix = "";
+        VirtualFile sourceRoot = com.intellij.openapi.roots.ProjectFileIndex.getInstance(project).getSourceRootForFile(root);
+        if (sourceRoot != null && !sourceRoot.equals(root)) {
+            String relative = com.intellij.openapi.vfs.VfsUtilCore.getRelativePath(root, sourceRoot, '/');
+            if (relative != null && !relative.isBlank()) prefix = relative.replace('/', '.');
+        }
+        return PracticePackages.packageName(prefix, directory);
     }
 }

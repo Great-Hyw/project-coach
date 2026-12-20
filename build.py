@@ -6,7 +6,7 @@ import subprocess
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
-NAME = "project-coach-0.9.11-restored"
+NAME = "project-coach-0.9.15-restored"
 
 
 def archive(target, entries):
@@ -50,7 +50,7 @@ def main():
         shutil.rmtree(classes)
     classes.mkdir(parents=True)
     dist.mkdir(exist_ok=True)
-    command = [str(javac), "-J-Duser.language=en", "--release", "25", "-encoding", "UTF-8",
+    command = [str(javac), "-J-Duser.language=en", "--release", "21", "-encoding", "UTF-8",
                "-classpath", str(idea / "lib/*"), "-d", str(classes)]
     command.extend(str(source) for source in sources)
     subprocess.run(command, cwd=ROOT, check=True)

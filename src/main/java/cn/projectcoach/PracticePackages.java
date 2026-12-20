@@ -29,6 +29,7 @@ final class PracticePackages {
         Map<String, String> result = new LinkedHashMap<>(files);
         result.replaceAll((file, text) -> {
             if (file.endsWith(".java")) return source(text, name);
+            if (file.equals("pom.xml")) return text.replace("<groupId>cn.practice</groupId>", "<groupId>" + name + "</groupId>");
             if (file.equals("ANSWER.md")) return text.replace("package cn.practice;", "package " + name + ";")
                     .replaceAll("```java\\s*\\n(?!package )", "```java\npackage " + name + ";\n\n");
             return text;

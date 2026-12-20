@@ -39,6 +39,262 @@ public final class JavaMaterials {
         JavaMaterials.add(linkedHashMap, "java-network", "import java.net.*;\nimport java.net.http.*;\nimport java.time.Duration;\nimport java.io.IOException;\npublic final class Practice {\n    private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();\n    public String fetch(URI uri, Duration timeout) throws IOException, InterruptedException {/*<implement>*/\n        HttpRequest request = HttpRequest.newBuilder(uri).timeout(timeout).GET().build();\n        var response = client.send(request, HttpResponse.BodyHandlers.ofString());\n        if (response.statusCode() / 100 != 2) throw new IOException(\"HTTP \" + response.statusCode());\n        if (response.body().isBlank()) throw new IOException(\"\u7a7a\u54cd\u5e94\");\n        return response.body();\n    /*</implement>*/}\n    public static void main(String[] args) throws Exception {\n        if (args.length != 1) { System.out.println(\"\u63d0\u4f9b\u672c\u5730\u6d4b\u8bd5 HTTP URL\uff1b\u4e0d\u8981\u4f9d\u8d56\u516c\u5171\u7f51\u7ad9\"); return; }\n        System.out.println(new Practice().fetch(URI.create(args[0]), Duration.ofSeconds(1)));\n    }\n}\n", "\u533a\u5206\u7f51\u7edc/\u8d85\u65f6\u5f02\u5e38\u3001\u72b6\u6001\u7801\u5931\u8d25\u4e0e\u7a7a\u54cd\u5e94\uff1b\u4e0d\u81ea\u52a8\u91cd\u8bd5\u3002\u672c\u4f8b\u628a\u975e\u7a7a\u6587\u672c\u5f53\u6709\u6548\u54cd\u5e94\uff0c\u82e5\u4e1a\u52a1\u9700\u8981 JSON \u5e94\u6dfb\u52a0\u89e3\u6790\u9a8c\u8bc1\uff1b\u6d4b\u8bd5\u7528\u672c\u5730 HttpServer \u6a21\u62df 200/500/\u5ef6\u8fdf\uff0c\u4e0d\u9002\u5408\u65e0\u4e0a\u9650\u4e0b\u8f7d\u3002");
         linkedHashMap.put("legacy-0", new ExerciseMaterial("Inventory.java", "public final class Inventory {\n    private int stock = 100;\n    public synchronized boolean tryReserve(int count) {/*<implement>*/\n        if (count <= 0) throw new IllegalArgumentException();\n        if (stock < count) return false;\n        stock -= count; return true;\n    /*</implement>*/}\n    public synchronized int remaining() { return stock; }\n    public static void main(String[] args) throws Exception {\n        for (int round = 0; round < 100; round++) {\n            Inventory inventory = new Inventory();\n            var start = new java.util.concurrent.CountDownLatch(1);\n            var success = new java.util.concurrent.atomic.AtomicInteger();\n            Thread[] threads = new Thread[100];\n            for (int i = 0; i < threads.length; i++) {\n                threads[i] = new Thread(() -> { try { start.await(); if (inventory.tryReserve(2)) success.incrementAndGet(); }\n                    catch (InterruptedException error) { Thread.currentThread().interrupt(); } });\n                threads[i].start();\n            }\n            start.countDown(); for (Thread thread : threads) thread.join();\n            if (success.get() != 50 || inventory.remaining() != 0) throw new AssertionError();\n        }\n    }\n}\n", "\u540c\u6b65\u65b9\u6cd5\u4fdd\u62a4\u540c\u4e00\u5b9e\u4f8b\u68c0\u67e5\u4e0e\u6263\u51cf\uff0c\u8bfb\u53d6\u4e5f\u52a0\u9501\u4fdd\u8bc1\u53ef\u89c1\u6027\u3002\u5165\u53e3\u5305\u62ec\u591a\u8f6e\u5e76\u53d1\u65ad\u8a00\uff0c\u4f46\u4ecd\u5e94\u8865\u6d4b\u975e\u6cd5\u53c2\u6570\uff1b\u4e0d\u4fdd\u8bc1\u8de8 JVM \u6b63\u786e\u3002"));
         linkedHashMap.put("legacy-1", new ExerciseMaterial("RequestCounter.java", "import java.util.concurrent.atomic.AtomicInteger;\npublic final class RequestCounter {\n    private final AtomicInteger count = new AtomicInteger();\n    public void increment() {/*<implement>*/\n        count.incrementAndGet();\n    /*</implement>*/}\n    public long count() { return count.get(); }\n    public static void main(String[] args) throws Exception {\n        RequestCounter counter = new RequestCounter(); Thread[] threads = new Thread[32];\n        for (int i = 0; i < threads.length; i++) { threads[i] = new Thread(() -> { for (int n = 0; n < 10000; n++) counter.increment(); }); threads[i].start(); }\n        for (Thread thread : threads) thread.join();\n        if (counter.count() != 320000) throw new AssertionError();\n    }\n}\n", "AtomicInteger \u539f\u5b50\u81ea\u589e\u907f\u514d\u4e22\u5931\u66f4\u65b0\uff0cjoin \u540e\u6700\u7ec8\u65ad\u8a00\uff1bvolatile ++ \u4e0d\u4fdd\u8bc1\u539f\u5b50\u6027\u3002LongAdder \u9002\u5408\u9ad8\u7ade\u4e89\u7edf\u8ba1\u4f46 sum \u4e0d\u662f\u5e76\u53d1\u66f4\u65b0\u4e0b\u7684\u539f\u5b50\u5feb\u7167\uff0c\u53e6\u5199\u6bd4\u8f83\u5b9e\u9a8c\uff1bint \u8ba1\u6570\u5b58\u5728\u6ea2\u51fa\u8fb9\u754c\u3002"));
+        linkedHashMap.put("java-adv-retry", new ExerciseMaterial("Practice.java", """
+import java.io.IOException;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+public final class Practice {
+    public interface Action<T> {
+        T run() throws Exception;
+    }
+
+    public interface Sleeper {
+        void sleep(Duration duration) throws InterruptedException;
+    }
+
+    public static <T> T retry(Action<T> action, int attempts, Duration baseDelay, Sleeper sleeper) throws Exception {
+        Objects.requireNonNull(action, "action");
+        Objects.requireNonNull(baseDelay, "baseDelay");
+        Objects.requireNonNull(sleeper, "sleeper");
+        if (attempts < 1) throw new IllegalArgumentException("attempts 至少为 1");
+        if (baseDelay.isNegative()) throw new IllegalArgumentException("baseDelay 不能为负");
+        /*<implement>*/
+        List<Exception> failures = new ArrayList<>();
+        Duration delay = baseDelay;
+        for (int attempt = 1; ; attempt++) {
+            try {
+                return action.run();
+            } catch (IOException retryable) {
+                failures.add(retryable);
+                if (attempt >= attempts) {
+                    IOException last = (IOException) failures.get(failures.size() - 1);
+                    failures.subList(0, failures.size() - 1).forEach(last::addSuppressed);
+                    throw last;
+                }
+                try {
+                    sleeper.sleep(delay);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw interrupted;
+                }
+                delay = delay.multipliedBy(2);
+            }
+        }
+        /*</implement>*/
+    }
+}
+""", "只重试 IOException：指数退避通过 Sleeper 注入，测试不必真的睡眠。最后一次异常保留 suppressed 记录全部失败；中断时恢复中断标志再抛出。不适用于需要幂等保证的写操作，重试本身不提供幂等。"));
+        linkedHashMap.put("java-adv-ttl-cache", new ExerciseMaterial("Practice.java", """
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.Objects;
+
+public final class Practice {
+    public record Entry<V>(V value, Instant expiresAt) {}
+
+    public static final class Cache<K, V> {
+        private final LinkedHashMap<K, Entry<V>> entries = new LinkedHashMap<>(16, 0.75f, true);
+        private Clock clock;
+        private Duration ttl;
+        private int capacity;
+
+        public Cache(Clock clock, Duration ttl, int capacity) {
+            /*<implement>*/
+            Objects.requireNonNull(clock, "clock");
+            Objects.requireNonNull(ttl, "ttl");
+            if (ttl.isZero() || ttl.isNegative()) throw new IllegalArgumentException("ttl 必须为正");
+            if (capacity < 1) throw new IllegalArgumentException("capacity 至少为 1");
+            this.clock = clock;
+            this.ttl = ttl;
+            this.capacity = capacity;
+            /*</implement>*/
+        }
+
+        public synchronized V get(K key) {
+            /*<implement>*/
+            Objects.requireNonNull(key, "key");
+            Entry<V> entry = entries.get(key);
+            if (entry == null) return null;
+            if (!clock.instant().isBefore(entry.expiresAt())) {
+                entries.remove(key);
+                return null;
+            }
+            return entry.value();
+            /*</implement>*/
+        }
+
+        public synchronized void put(K key, V value) {
+            /*<implement>*/
+            Objects.requireNonNull(key, "key");
+            Objects.requireNonNull(value, "value");
+            entries.put(key, new Entry<>(value, clock.instant().plus(ttl)));
+            Iterator<K> eldest = entries.keySet().iterator();
+            while (entries.size() > capacity && eldest.hasNext()) {
+                eldest.next();
+                eldest.remove();
+            }
+            /*</implement>*/
+        }
+
+        public synchronized int size() {
+            /*<implement>*/
+            Instant now = clock.instant();
+            entries.entrySet().removeIf(entry -> !now.isBefore(entry.getValue().expiresAt()));
+            return entries.size();
+            /*</implement>*/
+        }
+    }
+}
+""", "过期时刻用注入的 Clock 计算，便于测试；LinkedHashMap 的 accessOrder 实现 LRU，读写统一用监视器保护。过期条目只在 get/size 时惰性清理，不启后台线程。属于单 JVM 本地缓存，多实例之间不一致。"));
+        linkedHashMap.put("java-adv-queue", new ExerciseMaterial("Practice.java", """
+import java.time.Duration;
+import java.util.ArrayDeque;
+import java.util.Objects;
+import java.util.concurrent.locks.Condition;
+import java.util.concurrent.locks.ReentrantLock;
+
+public final class Practice {
+    public static final class BoundedQueue<T> implements AutoCloseable {
+        private final ArrayDeque<T> items;
+        private final int capacity;
+        private final ReentrantLock lock = new ReentrantLock();
+        private final Condition notEmpty = lock.newCondition();
+        private final Condition notFull = lock.newCondition();
+        private boolean closed;
+
+        public BoundedQueue(int capacity) {
+            /*<implement>*/
+            if (capacity < 1) throw new IllegalArgumentException("capacity 至少为 1");
+            this.capacity = capacity;
+            this.items = new ArrayDeque<>(capacity);
+            /*</implement>*/
+        }
+
+        public boolean offer(T item, Duration timeout) throws InterruptedException {
+            /*<implement>*/
+            Objects.requireNonNull(item, "item");
+            long nanos = remaining(timeout);
+            lock.lockInterruptibly();
+            try {
+                while (!closed && items.size() == capacity) {
+                    if (nanos <= 0L) return false;
+                    nanos = notFull.awaitNanos(nanos);
+                }
+                if (closed) return false;
+                items.addLast(item);
+                notEmpty.signal();
+                return true;
+            } finally {
+                lock.unlock();
+            }
+            /*</implement>*/
+        }
+
+        public T poll(Duration timeout) throws InterruptedException {
+            /*<implement>*/
+            long nanos = remaining(timeout);
+            lock.lockInterruptibly();
+            try {
+                while (items.isEmpty()) {
+                    if (closed) return null;
+                    if (nanos <= 0L) return null;
+                    nanos = notEmpty.awaitNanos(nanos);
+                }
+                T item = items.removeFirst();
+                notFull.signal();
+                return item;
+            } finally {
+                lock.unlock();
+            }
+            /*</implement>*/
+        }
+
+        private static long remaining(Duration timeout) {
+            Objects.requireNonNull(timeout, "timeout");
+            if (timeout.isNegative()) throw new IllegalArgumentException("timeout 不能为负");
+            return timeout.toNanos();
+        }
+
+        @Override
+        public void close() {
+            /*<implement>*/
+            lock.lock();
+            try {
+                closed = true;
+                notEmpty.signalAll();
+                notFull.signalAll();
+            } finally {
+                lock.unlock();
+            }
+            /*</implement>*/
+        }
+
+        public int size() {
+            /*<implement>*/
+            lock.lock();
+            try {
+                return items.size();
+            } finally {
+                lock.unlock();
+            }
+            /*</implement>*/
+        }
+    }
+}
+""", "Condition 分别唤醒生产者与消费者，awaitNanos 处理批量唤醒后的剩余超时；close 只置标志并唤醒，不丢弃已入队元素。lockInterruptibly 保证等锁阶段可中断。不提供公平锁与持久化，不能跨进程。"));
+        linkedHashMap.put("java-adv-index", new ExerciseMaterial("Practice.java", """
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+public final class Practice {
+    public record Document(String id, String text) {}
+
+    private static final Pattern TOKEN = Pattern.compile("[a-z0-9]+");
+
+    public static List<String> top(List<Document> documents, String term, int limit) {
+        /*<implement>*/
+        Objects.requireNonNull(documents, "documents");
+        Objects.requireNonNull(term, "term");
+        if (limit <= 0) return List.of();
+        String needle = term.trim().toLowerCase(Locale.ROOT);
+        if (needle.isEmpty()) return List.of();
+        Map<String, Integer> counts = new HashMap<>();
+        Set<String> ids = new HashSet<>();
+        for (Document document : documents) {
+            Objects.requireNonNull(document, "document");
+            if (document.id() == null || document.text() == null) throw new NullPointerException("document fields");
+            if (!ids.add(document.id())) throw new IllegalArgumentException("duplicate id: " + document.id());
+            Matcher matcher = TOKEN.matcher(document.text().toLowerCase(Locale.ROOT));
+            int hits = 0;
+            while (matcher.find()) {
+                if (matcher.group().equals(needle)) hits++;
+            }
+            if (hits > 0) counts.put(document.id(), hits);
+        }
+        List<String> ranked = new ArrayList<>(counts.keySet());
+        ranked.sort((left, right) -> {
+            int byCount = Integer.compare(counts.get(right), counts.get(left));
+            return byCount != 0 ? byCount : left.compareTo(right);
+        });
+        return List.copyOf(ranked.subList(0, Math.min(limit, ranked.size())));
+        /*</implement>*/
+    }
+}
+""", "分词只认 [a-z0-9]+ 并统一小写，中文与标点作为分隔符不计入词频。排序为次数降序、同次数按 id 升序，保证结果稳定。实现每次重建计数，未预建倒排索引。"));
         return Map.copyOf(linkedHashMap);
     }
 }
