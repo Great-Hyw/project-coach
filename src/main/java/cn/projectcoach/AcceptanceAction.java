@@ -73,7 +73,9 @@ public final class AcceptanceAction {
         if (JOptionPane.showConfirmDialog(parent,
                 "将保存并验收本题当前实现，不使用参考答案。\n这不是沙箱，代码有当前用户权限；Spring/Vue 可能下载依赖。\n最长运行300秒。\n\n题目：" + target.id() + "\n项目：" + plan.projectRoot() + "\n方式：" + plan.method() + "\n目录：" + target.directory() + "\n报告：" + target.directory().resolve(AcceptanceReport.FILE) + "\n\n确认执行？",
                 "执行独立验收确认", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.OK_OPTION) return;
-        FileDocumentManager.getInstance().saveAllDocuments();
+        /* 保存文档属于模型写操作，需要 write-intent 锁；按钮回调运行在 EDT 上，裸调会抛线程断言异常。 */
+        com.intellij.openapi.application.WriteIntentReadAction.run(
+                () -> FileDocumentManager.getInstance().saveAllDocuments());
         final Path path = target.directory();
         new Task.Backgroundable(project, "运行本题独立断言验收", false) {
             @Override public void run(ProgressIndicator indicator) {
