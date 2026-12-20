@@ -1,13 +1,13 @@
-# Project Coach 0.9.16-restored
+# Project Coach 0.9.17-restored
 
 由找回的 0.8.0 安装包反编译、修复并继续开发的恢复版；不是 0.9.10 源码的逐字备份，原安装包未改动。课程与参考实现来自历史包。
 
-**下载**：[v0.9.16-restored](https://github.com/Great-Hyw/project-coach/releases/tag/v0.9.16-restored) · [全部版本](https://github.com/Great-Hyw/project-coach/releases)
+**下载**：[v0.9.17-restored](https://github.com/Great-Hyw/project-coach/releases/tag/v0.9.17-restored) · [全部版本](https://github.com/Great-Hyw/project-coach/releases)
 
 ## 安装
 
 - 要求 IDEA 2026.3+（`since-build="263"`，不限上限），字节码 Java 21，JBR 21+ 可运行；插件 ID 仍为 `cn.projectcoach.idea`，可覆盖旧版。
-- 设置 → 插件 → 齿轮 → 从磁盘安装，选 `dist/project-coach-0.9.16-restored.zip`，重启。
+- 设置 → 插件 → 齿轮 → 从磁盘安装，选 `dist/project-coach-0.9.17-restored.zip`，重启。
 - 已改用 `FileEditorManager.requestOpenFile`，包名由源根相对路径推导，不再依赖已弃用的同步 API。
 
 ## 使用
